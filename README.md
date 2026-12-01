@@ -219,4 +219,4 @@ Every language is one file in [`locales/`](locales): the English text on the lef
 
 ## License
 
-[GPL-3.0](LICENSE)
+Copyright (C) 2026 Psychotoxical. PsyAudio is licensed under GPL-3.0-or-later; the full text is in [LICENSE](LICENSE). Forks must keep [NOTICE.md](NOTICE.md) and credit the original project.
