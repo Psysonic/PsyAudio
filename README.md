@@ -22,8 +22,8 @@
 
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/PsyAudio-wordmark.png">
-    <img src="assets/PsyAudio-wordmark-black.png" alt="PsyAudio" width="360">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/psy-suite/psyaudio-dark.svg">
+    <img src=".github/psy-suite/psyaudio-light.svg" alt="PsyAudio" width="360">
   </picture>
 </h1>
 

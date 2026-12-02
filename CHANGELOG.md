@@ -7,6 +7,7 @@ Every version has its own section. The section of a version becomes the text of 
 ### Changed
 
 - New app icon.
+- New wordmark in the sidebar and the README, in the accent gradient.
 - A NOTICE.md asks forks and redistributions to keep the copyright and credit the original project (GPLv3 section 7(b)); the README points to it.
 - PsyAudio introduces itself to MusicBrainz, the Cover Art Archive and the CUETools database with its real version and the project address, as MusicBrainz asks of every application.
 - The README opens with links to the other apps of the Psy Suite: Psysonic, Psysonic Mobile and PsyTags.

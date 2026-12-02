@@ -11,8 +11,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import wordmark1x from "../assets/wordmark-1x.png";
-import wordmark2x from "../assets/wordmark-2x.png";
+import wordmarkUrl from "../assets/wordmark.svg";
 import { useSettings } from "../store/settings";
 import { type Page, useUi } from "../store/ui";
 
@@ -64,8 +63,7 @@ export function Sidebar({ counts = {}, ffmpeg, jobs = [] }: Props) {
         aria-label="PsyAudio"
         style={
           {
-            "--wm-1x": `url(${wordmark1x})`,
-            "--wm-2x": `url(${wordmark2x})`,
+            "--wordmark": `url("${wordmarkUrl}")`,
           } as React.CSSProperties
         }
       />
