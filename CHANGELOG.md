@@ -6,6 +6,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 ### Changed
 
+- The README links all four other Psy Suite apps and shows the wordmark as its heading, like the other apps.
 - New app icon.
 - New wordmark in the sidebar and the README, in the accent gradient.
 - A NOTICE.md asks forks and redistributions to keep the copyright and credit the original project (GPLv3 section 7(b)); the README points to it.
