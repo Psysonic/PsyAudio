@@ -30,17 +30,12 @@
 .wordmark {
   height: 34px;
   margin: 0 6px 22px;
-  background: var(--accent);
-  mask: var(--wm-1x) left center / 152px 34px no-repeat;
-}
-@media (min-resolution: 1.5dppx) {
-  .wordmark {
-    mask-image: var(--wm-2x);
-  }
+  background: linear-gradient(135deg, var(--accent), var(--ctp-blue));
+  mask: var(--wordmark) left center / auto 34px no-repeat;
 }
 .side.collapsed .wordmark {
   margin: 0 0 22px;
-  mask-size: 152px 34px;
+  mask-size: auto 34px;
   mask-position: 4px center;
   width: 40px;
 }
