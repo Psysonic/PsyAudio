@@ -89,9 +89,9 @@ jobs:
         include:
           # the oldest supported Ubuntu, so the AppImage runs on older systems too
           - { name: linux, runner: ubuntu-22.04, bundles: "appimage,deb,rpm", target: "" }
-          - { name: windows, runner: windows-latest, bundles: nsis, target: "" }
+          - { name: windows, runner: windows-latest, bundles: "", target: "" }
           # one disk image for Apple Silicon and Intel
-          - { name: macos, runner: macos-15, bundles: dmg, target: universal-apple-darwin }
+          - { name: macos, runner: macos-15, bundles: "app,dmg", target: universal-apple-darwin }
     steps:
       - uses: actions/checkout@v7
         with:
@@ -211,10 +211,23 @@ jobs:
           NAME: ${{ matrix.name }}
           BUNDLES: ${{ matrix.bundles }}
           TARGET: ${{ matrix.target }}
+          # the in-app updater's key: with it every package gets its .sig (and macOS its .app.tar.gz)
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          args=(--bundles "$BUNDLES" --config "$FFMPEG_CONFIG")
+          # Windows: the program alone; its installer comes from Inno Setup (next step)
+          if [ -n "$BUNDLES" ]; then
+            args=(--bundles "$BUNDLES" --config "$FFMPEG_CONFIG")
+          else
+            args=(--no-bundle)
+          fi
           if [ -n "$TARGET" ]; then
             args+=(--target "$TARGET")
+          fi
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$BUNDLES" ]; then
+            args+=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+          else
+            echo "::notice::No updater key: the packages get no .sig, the release no in-app update"
           fi
           # Apple's timestamp service sometimes does not answer while Tauri signs ("A timestamp
           # was expected but was not found"); build again after a pause, only for that error.
@@ -229,12 +242,34 @@ jobs:
             sleep $((try * 10))
           done
 
+      # the same installer the PC builds and signs (packaging/psyaudio.iss with /DSign)
+      - name: Windows installer (Inno Setup)
+        if: matrix.name == 'windows'
+        shell: pwsh
+        env:
+          FILE_VERSION: ${{ inputs.file_version }}
+        run: |
+          $version = if ($env:FILE_VERSION) { $env:FILE_VERSION } else { node -p "require('./package.json').version" }
+          $stage = "$PWD\target\release\setup"
+          New-Item -ItemType Directory -Force "$stage\ffmpeg\licenses" | Out-Null
+          Copy-Item target\release\PsyAudio.exe $stage
+          Copy-Item src-tauri\ffmpeg\bin\* "$stage\ffmpeg"
+          Copy-Item -Recurse src-tauri\ffmpeg\licenses\* "$stage\ffmpeg\licenses"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE) { throw "Inno Setup could not be installed" }
+          }
+          & $iscc /Q "/DAppVersion=$version" "/DSourceDir=$stage" "/DOutputDir=$PWD\target\release\inno" packaging\psyaudio.iss
+          if ($LASTEXITCODE) { throw "ISCC: $LASTEXITCODE" }
+
       - name: Collect the files
         shell: bash
         env:
           NAME: ${{ matrix.name }}
           TARGET: ${{ matrix.target }}
           FILE_VERSION: ${{ inputs.file_version }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           version=${FILE_VERSION:-$(node -p "require('./package.json').version")}
           bundle="target/${TARGET:+$TARGET/}release/bundle"
@@ -248,17 +283,30 @@ jobs:
             fi
             cp "${files[0]}" "out/$3"
           }
+          # the updater's signatures, when the build had the key (the Windows one is made again
+          # over the signed installer once the release is published, updater_manifest.py)
+          sig() {
+            local files=("$1"/*"$2")
+            if [ ${#files[@]} = 1 ]; then cp "${files[0]}" "out/$3"; fi
+          }
           case "$NAME" in
             linux)
               one "$bundle/appimage" .AppImage "PsyAudio-$version-x86_64.AppImage"
               one "$bundle/deb" .deb "psyaudio_${version}_amd64.deb"
               one "$bundle/rpm" .rpm "psyaudio-$version-1.x86_64.rpm"
+              sig "$bundle/appimage" .AppImage.sig "PsyAudio-$version-x86_64.AppImage.sig"
+              sig "$bundle/deb" .deb.sig "psyaudio_${version}_amd64.deb.sig"
+              sig "$bundle/rpm" .rpm.sig "psyaudio-$version-1.x86_64.rpm.sig"
               ;;
             windows)
-              one "$bundle/nsis" -setup.exe "PsyAudio-Setup-$version.exe"
+              one target/release/inno .exe "PsyAudio-Setup-$version.exe"
               ;;
             macos)
               one "$bundle/dmg" .dmg "PsyAudio-$version-macOS.dmg"
+              if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+                one "$bundle/macos" .app.tar.gz "PsyAudio-$version-macOS.app.tar.gz"
+                one "$bundle/macos" .app.tar.gz.sig "PsyAudio-$version-macOS.app.tar.gz.sig"
+              fi
               ;;
           esac
           ls -l out
@@ -306,7 +354,7 @@ jobs:
         run: |
           $setup = Get-Item out/*.exe
           $dir = "$env:RUNNER_TEMP\psyaudio-test"
-          $p = Start-Process $setup.FullName -ArgumentList "/S", "/D=$dir" -Wait -PassThru
+          $p = Start-Process $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/DIR=$dir" -Wait -PassThru
           if ($p.ExitCode) { throw "Installation: $($p.ExitCode)" }
           Get-ChildItem -Recurse "$dir\ffmpeg" | Select-Object FullName, Length
       - name: Check the shipped FFmpeg (Windows)
@@ -317,7 +365,7 @@ jobs:
         if: matrix.name == 'windows'
         shell: pwsh
         run: |
-          $u = Start-Process "$env:RUNNER_TEMP\psyaudio-test\uninstall.exe" -ArgumentList "/S" -Wait -PassThru
+          $u = Start-Process "$env:RUNNER_TEMP\psyaudio-test\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait -PassThru
           if ($u.ExitCode) { throw "Uninstall: $($u.ExitCode)" }
       - name: Check the shipped FFmpeg (macOS)
         if: matrix.name == 'macos'

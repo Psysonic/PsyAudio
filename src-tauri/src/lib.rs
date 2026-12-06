@@ -107,6 +107,9 @@ pub fn run() {
     }
     builder
         .plugin(tauri_plugin_dialog::init())
+        // new versions: the release's latest.json, each download checked against the public key
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             commands::frontend_ready,
@@ -226,6 +229,23 @@ mod tests {
         assert!(missing.is_empty(), "registered but not allowed in build.rs: {missing:?}");
         let not_granted: Vec<&&str> = names.iter().filter(|n| !granted.contains(&format!("\"allow-{}\"", n.replace('_', "-")))).collect();
         assert!(not_granted.is_empty(), "not granted in capabilities/main.json: {not_granted:?}");
+    }
+
+    /// The in-app updater checks every download against this key: a placeholder would let no
+    /// update in, and a key of another app none of PsyAudio's.
+    #[test]
+    fn updater_has_a_public_key_and_asks_this_repository() {
+        use base64::Engine;
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let updater = &conf["plugins"]["updater"];
+        let key = updater["pubkey"].as_str().unwrap_or_default();
+        let text = base64::engine::general_purpose::STANDARD.decode(key).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+        assert!(text.starts_with("untrusted comment: minisign public key"), "not a minisign public key: {key}");
+        assert_eq!(updater["endpoints"][0], "https://github.com/Psysonic/PsyAudio/releases/latest/download/latest.json");
+        let granted = include_str!("../capabilities/main.json");
+        for p in ["updater:allow-check", "updater:allow-download-and-install", "process:allow-restart"] {
+            assert!(granted.contains(p), "{p} missing in capabilities/main.json");
+        }
     }
 
     use super::*;

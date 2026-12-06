@@ -8,6 +8,7 @@ import type { Profile } from "./Profile";
 import type { RipSettings } from "./RipSettings";
 import type { Tools } from "./Tools";
 import type { UiState } from "./UiState";
+import type { UpdateSettings } from "./UpdateSettings";
 
 export type Settings = { 
 /**
@@ -30,4 +31,4 @@ tag_scheme: Array<string>,
  * What the window looked like (open columns, tiles, boxes); pages are "convert", "batch",
  * "cd" and "settings".
  */
-ui: UiState, };
+ui: UiState, update: UpdateSettings, };
