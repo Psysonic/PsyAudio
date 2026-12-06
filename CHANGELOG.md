@@ -6,6 +6,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 ### Fixed
 
+- Choosing another match on the CD page brings that release's cover; the rip wrote the first match's cover under the chosen album, and a release without a cover kept it too (reported by Lincoln on Discord).
 - PsyAudio started by the new Windows installer (after installing or after an in-app update) can write into a music folder that is a link to another drive (a junction); it stopped with "os error 448".
 
 ## [1.1.0] - 2026-12-06

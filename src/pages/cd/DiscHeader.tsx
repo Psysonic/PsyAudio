@@ -209,7 +209,7 @@ export function DiscHeader() {
               className="dd sm"
               aria-label={t("Matches")}
               value={current < 0 ? "" : String(current)}
-              onChange={(e) => chooseCandidate(Number(e.target.value))}
+              onChange={(e) => void chooseCandidate(Number(e.target.value))}
             >
               {current < 0 && <option value="">{matches}</option>}
               {candidates.map((c, i) => (

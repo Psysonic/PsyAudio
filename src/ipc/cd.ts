@@ -151,6 +151,11 @@ export function setOwnCover(drive: string, path: string): Promise<CoverView> {
   return invoke<CoverView>("set_own_cover", { drive, path });
 }
 
+/** A match chosen from the list: the cover of that release (MusicBrainz only), null when it has none. */
+export function chooseRelease(drive: string, releaseId: string | null): Promise<CoverView | null> {
+  return invoke<CoverView | null>("choose_release", { drive, releaseId });
+}
+
 /** "Remove cover": an own picture gives way to MusicBrainz' one, that one goes entirely. */
 export function removeCover(drive: string): Promise<void> {
   return invoke<void>("remove_cover", { drive });
