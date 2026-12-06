@@ -66,7 +66,7 @@ describe("settings page", () => {
     );
     expect(names).toEqual([
       ["Encoder programs", "Performance"],
-      ["CD drives", "Appearance", "Windows integration", "Reset"],
+      ["CD drives", "Sources for track info", "Appearance", "Windows integration", "Reset"],
     ]);
   });
 

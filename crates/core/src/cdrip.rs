@@ -182,6 +182,9 @@ pub fn musicbrainz_id(toc: &Toc) -> String {
 
 #[derive(Clone, Debug, Default)]
 pub struct DiscMeta {
+    /// Where it comes from: "MusicBrainz", "gnudb" or "Discogs".
+    pub source: String,
+    /// The MusicBrainz release (its cover comes from the Cover Art Archive); "" for the others.
     pub release_id: String,
     pub artist: String,
     pub album: String,
@@ -190,6 +193,8 @@ pub struct DiscMeta {
     pub disc: u32,
     pub disc_total: u32,
     pub label: String,
+    /// The catalog number (Discogs).
+    pub catalog: String,
     pub tracks: Vec<(String, String, String)>, // title, artist, isrc
 }
 
@@ -243,6 +248,7 @@ pub fn musicbrainz_lookup(toc: &Toc) -> Result<Vec<DiscMeta>, String> {
             })
             .collect();
         out.push(DiscMeta {
+            source: "MusicBrainz".into(),
             release_id: rel["id"].as_str().unwrap_or("").to_string(),
             artist,
             album: rel["title"].as_str().unwrap_or("").to_string(),
@@ -251,6 +257,7 @@ pub fn musicbrainz_lookup(toc: &Toc) -> Result<Vec<DiscMeta>, String> {
             disc: m["position"].as_u64().unwrap_or(1) as u32,
             disc_total,
             label: rel["label-info"][0]["label"]["name"].as_str().unwrap_or("").to_string(),
+            catalog: rel["label-info"][0]["catalog-number"].as_str().unwrap_or("").to_string(),
             tracks,
         });
     }
@@ -295,6 +302,7 @@ pub fn tags_for_track(meta: &DiscMeta, number: u8, total: usize, title: &str, ar
     t.set("year", meta.year.clone());
     t.set("genre", meta.genre.clone());
     t.set("label", meta.label.clone());
+    t.set("catalog", meta.catalog.clone());
     t
 }
 
@@ -879,6 +887,14 @@ pub(crate) fn read_block(drive: &dyn SectorRead, lba: i64, n: i64, max_lba: i64)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn label_and_catalog_number_go_into_the_tags() {
+        let meta = DiscMeta { album: "Album".into(), label: "Label".into(), catalog: "LBL 001".into(), ..DiscMeta::default() };
+        let t = tags_for_track(&meta, 1, 2, "One", "Band");
+        assert_eq!((t.get("label"), t.get("catalog")), ("Label", "LBL 001"));
+    }
+
     #[test]
     fn ids() {
         // A 3-track test layout

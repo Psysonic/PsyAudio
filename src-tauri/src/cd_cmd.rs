@@ -12,7 +12,8 @@ use psyaudio_core::encode::{self, Env};
 use psyaudio_core::ffmpeg::FfmpegSet;
 use psyaudio_core::i18n::t;
 use psyaudio_core::rip::{self, CtdbResult, RipContext, RipMsg, RipPhase, RipSummary, TrackStatus};
-use psyaudio_core::settings::{DriveProfile, OffsetMethod, OutputMode, Settings};
+use psyaudio_core::settings::{DriveProfile, OffsetMethod, OutputMode, Settings, SourceSettings};
+use psyaudio_core::sources::{discogs, gnudb, Names, Source};
 use psyaudio_core::tags;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -29,6 +30,8 @@ mod tests {
     #[test]
     fn meta_survives_the_window() {
         let meta = DiscMeta {
+            source: "Discogs".into(),
+            catalog: "LBL 001".into(),
             release_id: "release-1".into(),
             artist: "Band".into(),
             album: "Album".into(),
@@ -41,6 +44,7 @@ mod tests {
         };
         let back = DiscMetaView::from(&meta).into_meta();
         assert_eq!(back.release_id, "release-1");
+        assert_eq!((back.source.as_str(), back.catalog.as_str()), ("Discogs", "LBL 001"));
         assert_eq!(back.tracks, meta.tracks);
         assert_eq!((back.disc, back.disc_total), (1, 2));
     }
@@ -282,6 +286,9 @@ pub struct TrackMeta {
 /// Album data as the window shows and edits it.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct DiscMetaView {
+    /// "MusicBrainz", "gnudb" or "Discogs"; "" for data typed in.
+    #[serde(default)]
+    source: String,
     album: String,
     artist: String,
     year: String,
@@ -289,6 +296,8 @@ pub struct DiscMetaView {
     disc: u32,
     disc_total: u32,
     label: String,
+    #[serde(default)]
+    catalog: String,
     release_id: Option<String>,
     tracks: Vec<TrackMeta>,
 }
@@ -296,6 +305,7 @@ pub struct DiscMetaView {
 impl From<&DiscMeta> for DiscMetaView {
     fn from(m: &DiscMeta) -> Self {
         DiscMetaView {
+            source: m.source.clone(),
             album: m.album.clone(),
             artist: m.artist.clone(),
             year: m.year.clone(),
@@ -303,6 +313,7 @@ impl From<&DiscMeta> for DiscMetaView {
             disc: m.disc,
             disc_total: m.disc_total,
             label: m.label.clone(),
+            catalog: m.catalog.clone(),
             release_id: (!m.release_id.is_empty()).then(|| m.release_id.clone()),
             tracks: m.tracks.iter().map(|(title, artist, isrc)| TrackMeta { title: title.clone(), artist: artist.clone(), isrc: isrc.clone() }).collect(),
         }
@@ -312,6 +323,7 @@ impl From<&DiscMeta> for DiscMetaView {
 impl DiscMetaView {
     fn into_meta(self) -> DiscMeta {
         DiscMeta {
+            source: self.source,
             release_id: self.release_id.unwrap_or_default(),
             artist: self.artist,
             album: self.album,
@@ -320,6 +332,7 @@ impl DiscMetaView {
             disc: self.disc.max(1),
             disc_total: self.disc_total.max(1),
             label: self.label,
+            catalog: self.catalog,
             tracks: self.tracks.into_iter().map(|tr| (tr.title, tr.artist, tr.isrc)).collect(),
         }
     }
@@ -390,10 +403,11 @@ fn ctdb_event(toc: &Toc, r: &Result<Vec<Entry>, String>) -> LookupEvent {
     }
 }
 
-/// Asks MusicBrainz (titles, cover) and the CUETools database (whether the disc is known) about
-/// the disc read last; each answer comes as its own event.
+/// Asks the track-info sources in the user's order (MusicBrainz, gnudb, Discogs: the first that
+/// finds the disc wins; the cover only from MusicBrainz) and the CUETools database (whether the
+/// disc is known) about the disc read last; each answer comes as its own event.
 #[tauri::command]
-pub fn lookup_disc(app: AppHandle, drive: String, musicbrainz: bool, ctdb: bool, on: Channel<LookupEvent>) -> Result<(), String> {
+pub fn lookup_disc(app: AppHandle, drive: String, musicbrainz: bool, ctdb: bool, sources: SourceSettings, on: Channel<LookupEvent>) -> Result<(), String> {
     let d = drive_char(&drive)?;
     let state = app.state::<AppState>();
     let (toc, generation) = {
@@ -406,17 +420,19 @@ pub fn lookup_disc(app: AppHandle, drive: String, musicbrainz: bool, ctdb: bool,
     };
     if musicbrainz {
         let (toc, on, app) = (toc.clone(), on.clone(), app.clone());
-        std::thread::spawn(move || match cdrip::musicbrainz_lookup(&toc) {
-            Ok(list) => {
-                let _ = on.send(LookupEvent::Candidates { list: list.iter().map(DiscMetaView::from).collect() });
-                if let Some(cover) = list.first().and_then(|m| cdrip::cover_art(&m.release_id)) {
-                    let data_base64 = base64::engine::general_purpose::STANDARD.encode(&cover);
-                    let _ = on.send(LookupEvent::Cover { mime: image_mime(&cover).into(), data_base64 });
-                    app.state::<AppState>().cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).set_cover(generation, cover);
-                }
+        std::thread::spawn(move || {
+            let order = psyaudio_core::sources::ready(&sources);
+            let found = psyaudio_core::sources::lookup_in_order(&order, |src, names| ask_source(src, &toc, &sources, names));
+            if found.source.is_none() && !found.failed.is_empty() {
+                let reason = found.failed.iter().map(|(_, why)| why.as_str()).collect::<Vec<_>>().join(" · ");
+                let _ = on.send(LookupEvent::Failed { source: "tracks", reason });
+                return;
             }
-            Err(reason) => {
-                let _ = on.send(LookupEvent::Failed { source: "musicbrainz", reason });
+            let _ = on.send(LookupEvent::Candidates { list: found.list.iter().map(DiscMetaView::from).collect() });
+            if let Some(cover) = found.list.first().and_then(|m| cdrip::cover_art(&m.release_id)) {
+                let data_base64 = base64::engine::general_purpose::STANDARD.encode(&cover);
+                let _ = on.send(LookupEvent::Cover { mime: image_mime(&cover).into(), data_base64 });
+                app.state::<AppState>().cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).set_cover(generation, cover);
             }
         });
     }
@@ -429,6 +445,40 @@ pub fn lookup_disc(app: AppHandle, drive: String, musicbrainz: bool, ctdb: bool,
         });
     }
     Ok(())
+}
+
+/// One source asked about the disc; "no match" is an empty list, not an error.
+fn ask_source(src: Source, toc: &Toc, s: &SourceSettings, names: &Names) -> Result<Vec<DiscMeta>, String> {
+    match src {
+        Source::MusicBrainz => match cdrip::musicbrainz_lookup(toc) {
+            Err(why) if why == t("No matches on MusicBrainz") => Ok(Vec::new()),
+            other => other,
+        },
+        Source::Gnudb => gnudb::lookup(toc, &s.gnudb_email),
+        Source::Discogs => discogs::lookup(toc, &s.discogs_token, &names.artist, &names.album, true),
+    }
+}
+
+/// "Search Discogs …" by hand for the disc read last: artist and album as typed; the releases
+/// with the disc's number of tracks come back (their lengths may be unknown).
+#[tauri::command]
+pub async fn search_discogs(state: State<'_, AppState>, drive: String, artist: String, album: String, token: String) -> Result<Vec<DiscMetaView>, String> {
+    let d = drive_char(&drive)?;
+    let toc = state.cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).toc.clone().ok_or_else(|| t("Read a CD first").to_string())?;
+    let list = tauri::async_runtime::spawn_blocking(move || discogs::lookup(&toc, &token, &artist, &album, false)).await.map_err(|e| e.to_string())??;
+    Ok(list.iter().map(DiscMetaView::from).collect())
+}
+
+/// Opens Discogs' page for personal tokens in the browser; only that page.
+#[tauri::command]
+pub fn open_discogs_tokens() -> Result<(), String> {
+    psyaudio_core::audio::open_external("https://www.discogs.com/settings/developers".as_ref())
+}
+
+/// Whether Discogs takes the token; its user name when it does.
+#[tauri::command]
+pub async fn verify_discogs_token(token: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || discogs::verify_token(&token)).await.map_err(|e| e.to_string())?
 }
 
 /// Opens the drive tray; the disc read last is forgotten.

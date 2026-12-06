@@ -10,9 +10,11 @@ import {
   type RipEvent,
   readDisc,
   removeCover as removeCoverIpc,
+  searchDiscogs,
   setOwnCover,
   startRip,
 } from "../../ipc/cd";
+import { NO_SOURCES, putFirst, type SourceName } from "../../sources/order";
 import {
   afterRemove,
   allDiscs,
@@ -101,7 +103,7 @@ function applyLookup(drive: string, e: LookupEvent) {
       measureIfUnknown(drive, e.total);
       break;
     case "Failed":
-      if (e.source === "musicbrainz") patchDisc(drive, { lookup: "failed", lookupError: e.reason });
+      if (e.source === "tracks") patchDisc(drive, { lookup: "failed", lookupError: e.reason });
       else patchDisc(drive, { ctdb: { state: "failed", total: 0, url: null, reason: e.reason } });
       break;
   }
@@ -109,7 +111,8 @@ function applyLookup(drive: string, e: LookupEvent) {
 
 const shown = () => useCd.getState().drive;
 
-/** "Look up track info" (MusicBrainz) for the shown drive, after reading also the CUETools database. */
+/** "Look up track info" for the shown drive (the sources in the user's order), after reading also
+ * the CUETools database. */
 export async function searchInfo(ctdb = false, drive = shown()): Promise<void> {
   if (!drive) return;
   patchDisc(drive, (d) => ({
@@ -117,7 +120,8 @@ export async function searchInfo(ctdb = false, drive = shown()): Promise<void> {
     ctdb: ctdb ? { state: "busy", total: 0, url: null, reason: null } : d.ctdb,
   }));
   try {
-    await lookupDisc(drive, true, ctdb, lookupHandler(drive, discNumbers[drive] ?? 0));
+    const sources = useSettings.getState().settings?.sources ?? NO_SOURCES;
+    await lookupDisc(drive, true, ctdb, sources, lookupHandler(drive, discNumbers[drive] ?? 0));
   } catch (e) {
     patchDisc(drive, { lookup: "failed", lookupError: String(e) });
   }
@@ -173,6 +177,45 @@ export async function ejectCd(): Promise<void> {
   } catch (e) {
     notify(e);
   }
+}
+
+/** The source field on the CD page, as in PsyTags: `name` is asked first from now on (and kept),
+ * then the disc is looked up again. */
+export async function askFirst(name: SourceName): Promise<void> {
+  useSettings.getState().update((s) => {
+    s.sources = putFirst(s.sources, name);
+  });
+  await searchInfo(false);
+}
+
+/** "Search Discogs …" by hand: the releases with the disc's number of tracks become the matches. */
+export async function discogsSearch(
+  artist: string,
+  album: string,
+  drive = shown(),
+): Promise<boolean> {
+  if (!drive) return false;
+  const token = useSettings.getState().settings?.sources.discogs_token ?? "";
+  patchDisc(drive, { lookup: "busy" });
+  try {
+    const list = await searchDiscogs(drive, artist, album, token);
+    patchDisc(drive, (d) => ({
+      candidates: list,
+      lookup: "done",
+      lookupError: null,
+      meta: list[0] && d.disc ? fitted(list[0], d.disc) : d.meta,
+    }));
+    return true;
+  } catch (e) {
+    patchDisc(drive, { lookup: "failed", lookupError: String(e) });
+    return false;
+  }
+}
+
+/** Whether a match is the one the page shows. */
+export function sameRelease(a: DiscMetaView, b: DiscMetaView): boolean {
+  if (a.release_id || b.release_id) return a.release_id === b.release_id;
+  return a.source === b.source && a.artist === b.artist && a.album === b.album && a.disc === b.disc;
 }
 
 export function chooseCandidate(i: number) {
