@@ -4,6 +4,7 @@ pub mod audio;
 pub mod cdrip;
 pub mod cdrip_read;
 pub mod convert;
+pub mod cover;
 pub mod ctdb;
 pub mod dsp;
 pub mod encode;

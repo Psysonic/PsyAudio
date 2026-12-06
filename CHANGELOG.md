@@ -13,6 +13,10 @@ Every version has its own section. The section of a version becomes the text of 
 - PsyAudio introduces itself to MusicBrainz, the Cover Art Archive and the CUETools database with its real version and the project address, as MusicBrainz asks of every application.
 - The README opens with links to the other apps of the Psy Suite: Psysonic, Psysonic Mobile and PsyTags.
 
+### Added
+
+- Choose the cover in the CD ripper: click the cover tile (or press Enter on it) to pick a JPEG or PNG, or drop a picture on the CD page; the × removes it. Your own picture wins over the one from MusicBrainz and goes into every file and, if wanted, into the album folder as folder.jpg or cover.jpg (a PNG keeps .png). Discs without a match get a cover this way too (reported by Lincoln on Discord).
+
 ### Fixed
 
 - On Linux with the proprietary NVIDIA driver the window no longer stays empty: PsyAudio detects that setup and turns off the WebKit renderer that fails there; other graphics cards keep GPU acceleration. `PSYAUDIO_WEBKIT_GPU_ACCEL=1` keeps the GPU path on NVIDIA as well (reported by moldavia on Discord).

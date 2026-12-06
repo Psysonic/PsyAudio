@@ -9,9 +9,18 @@ import {
   lookupDisc,
   type RipEvent,
   readDisc,
+  removeCover as removeCoverIpc,
+  setOwnCover,
   startRip,
 } from "../../ipc/cd";
-import { type CdState, emptyMeta, emptyRow, useCd } from "../../store/cd";
+import {
+  afterRemove,
+  type CdState,
+  emptyMeta,
+  emptyRow,
+  noCoverChoice,
+  useCd,
+} from "../../store/cd";
 import { useSettings } from "../../store/settings";
 import { useUi } from "../../store/ui";
 import { driveKey } from "./driveProfile";
@@ -118,6 +127,7 @@ export async function readCd(): Promise<void> {
     error: null,
     disc: null,
     cover: null,
+    ...noCoverChoice,
     candidates: [],
     rip: null,
   });
@@ -146,7 +156,14 @@ export async function ejectCd(): Promise<void> {
   try {
     await ejectDisc(drive);
     nextDisc();
-    useCd.setState({ disc: null, cover: null, candidates: [], rows: [], rip: null });
+    useCd.setState({
+      disc: null,
+      cover: null,
+      ...noCoverChoice,
+      candidates: [],
+      rows: [],
+      rip: null,
+    });
   } catch (e) {
     notify(e);
   }
@@ -238,4 +255,39 @@ function measureIfUnknown(total: number): void {
   if (settings.rip.drives.some((p) => p.model === driveKey(current))) return;
   if (total > 0) void measure(drive, true);
   else notify(t("CTDB does not know this CD – PsyAudio measures the offset with the next CD"));
+}
+
+/** File names offered as a cover: what every tag format can hold. */
+export const COVER_EXTENSIONS = ["jpg", "jpeg", "jfif", "png"];
+
+export function isCoverPath(path: string): boolean {
+  const dot = path.lastIndexOf(".");
+  return dot > 0 && COVER_EXTENSIONS.includes(path.slice(dot + 1).toLowerCase());
+}
+
+/** A picture dropped on the CD page while a disc is shown becomes its cover: the first one. */
+export function coverDrop(paths: string[]): string | null {
+  if (!useCd.getState().disc) return null;
+  return paths.length === 1 && isCoverPath(paths[0] ?? "") ? (paths[0] ?? null) : null;
+}
+
+/** Takes the picture at `path` as the disc's cover (chosen or dropped). */
+export async function takeCoverFile(path: string): Promise<void> {
+  if (!useCd.getState().disc) return;
+  try {
+    const c = await setOwnCover(path);
+    useCd.setState({ ownCover: `data:${c.mime};base64,${c.data_base64}` });
+  } catch (e) {
+    notify(e);
+  }
+}
+
+/** "Remove cover". */
+export async function removeCover(): Promise<void> {
+  try {
+    await removeCoverIpc();
+    useCd.setState((s) => afterRemove(s));
+  } catch (e) {
+    notify(e);
+  }
 }

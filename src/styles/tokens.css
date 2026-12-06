@@ -33,6 +33,9 @@
   --text-muted: var(--ctp-subtext0);
   --text-disabled: var(--ctp-overlay1);
   --text-on-accent: var(--ctp-crust);
+  /* over pictures (cover tile): dark in both themes, so white text stays readable */
+  --scrim: rgb(17 17 27 / 0.72);
+  --text-on-scrim: #ffffff;
   --border: var(--ctp-surface1);
   --border-subtle: var(--ctp-surface0);
   --border-field: var(--ctp-surface2);

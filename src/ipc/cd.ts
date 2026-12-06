@@ -112,6 +112,22 @@ export function openCtdbPage(): Promise<void> {
   return invoke<void>("open_ctdb_page");
 }
 
+/** A picture as the backend hands it over. */
+export interface CoverView {
+  mime: string;
+  data_base64: string;
+}
+
+/** Uses the picture at `path` as the disc's cover instead of the one from MusicBrainz. */
+export function setOwnCover(path: string): Promise<CoverView> {
+  return invoke<CoverView>("set_own_cover", { path });
+}
+
+/** "Remove cover": an own picture gives way to MusicBrainz' one, that one goes entirely. */
+export function removeCover(): Promise<void> {
+  return invoke<void>("remove_cover");
+}
+
 export function ejectDisc(drive: string): Promise<void> {
   return invoke<void>("eject", { drive });
 }

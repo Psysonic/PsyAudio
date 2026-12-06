@@ -7,6 +7,7 @@ use crate::state::AppState;
 use base64::Engine;
 use psyaudio_core::cdrip::{self, DiscMeta, Toc};
 use psyaudio_core::convert;
+use psyaudio_core::cover;
 use psyaudio_core::ctdb::{self, Entry};
 use psyaudio_core::encode::{self, Env};
 use psyaudio_core::ffmpeg::FfmpegSet;
@@ -85,6 +86,24 @@ mod tests {
     }
 
     #[test]
+    fn an_own_cover_wins_until_the_next_disc() {
+        let mut cd = CdState::default();
+        cd.new_disc(Some('G'), None);
+        let g = cd.generation;
+        cd.set_cover(g, vec![1]);
+        assert_eq!(cd.rip_cover(), Some(vec![1]), "without a choice the rip takes the looked-up cover");
+        cd.choice = cover::Choice::Own(vec![9]);
+        cd.set_cover(g, vec![2]);
+        assert_eq!(cd.rip_cover(), Some(vec![9]), "a late lookup answer must not replace the own picture");
+        cd.choice.remove();
+        assert_eq!(cd.rip_cover(), Some(vec![2]));
+        cd.choice.remove();
+        assert_eq!(cd.rip_cover(), None);
+        cd.new_disc(Some('G'), None);
+        assert_eq!(cd.choice, cover::Choice::Lookup, "the next disc starts without a choice");
+    }
+
+    #[test]
     fn rip_events_carry_codes() {
         let e = rip_event(RipMsg::TrackDone(2, TrackStatus::Insecure { sectors: 4 }, None));
         let v = serde_json::to_value(e).unwrap();
@@ -134,7 +153,10 @@ pub struct CdState {
     /// The CUETools database's entries, or why there are none; `None` while not asked yet.
     ctdb: Option<Result<Vec<Entry>, String>>,
     ctdb_pending: bool,
+    /// The cover MusicBrainz found.
     cover: Option<Vec<u8>>,
+    /// Whether the rip takes that one, a picture chosen by hand, or none.
+    choice: cover::Choice,
 }
 
 impl CdState {
@@ -148,6 +170,11 @@ impl CdState {
         if generation == self.generation {
             self.cover = Some(cover);
         }
+    }
+
+    /// The cover the rip writes.
+    fn rip_cover(&self) -> Option<Vec<u8>> {
+        self.choice.effective(self.cover.as_deref()).map(<[u8]>::to_vec)
     }
 
     /// The database's answer for disc `generation`.
@@ -291,11 +318,35 @@ pub enum LookupEvent {
 }
 
 fn image_mime(data: &[u8]) -> &'static str {
-    if data.starts_with(&[0x89, b'P', b'N', b'G']) {
-        "image/png"
-    } else {
-        "image/jpeg"
+    cover::ImageKind::detect(data).unwrap_or(cover::ImageKind::Jpeg).mime()
+}
+
+/// A picture as the window shows it.
+#[derive(Serialize)]
+pub struct CoverView {
+    mime: String,
+    data_base64: String,
+}
+
+/// Uses the picture at `path` as the cover of the disc read last, in place of the one from
+/// MusicBrainz, until the next disc.
+#[tauri::command]
+pub fn set_own_cover(app: AppHandle, path: String) -> Result<CoverView, String> {
+    let state = app.state::<AppState>();
+    let mut cd = state.cd.lock().unwrap_or_else(|e| e.into_inner());
+    if cd.toc.is_none() {
+        return Err(t("Read a CD first").into());
     }
+    let (data, kind) = cover::load(Path::new(&path))?;
+    let view = CoverView { mime: kind.mime().into(), data_base64: base64::engine::general_purpose::STANDARD.encode(&data) };
+    cd.choice = cover::Choice::Own(data);
+    Ok(view)
+}
+
+/// "Remove cover": an own picture gives way to the one from MusicBrainz, that one goes entirely.
+#[tauri::command]
+pub fn remove_cover(app: AppHandle) {
+    app.state::<AppState>().cd.lock().unwrap_or_else(|e| e.into_inner()).choice.remove();
 }
 
 /// The database's answer as the window shows it: how many rips it knows and the disc's page.
@@ -473,7 +524,7 @@ pub fn start_rip(app: AppHandle, settings: Settings, tracks: Vec<RipTrack>, meta
             (None, true) => Err(t("lookup was still running at the start").to_string()),
             (None, false) => Err(t("not looked up").to_string()),
         };
-        (letter, toc, ctdb, cd.cover.clone())
+        (letter, toc, ctdb, cd.rip_cover())
     };
     let codec = settings.rip_codec;
     let tools = crate::tools_cmd::ffmpeg(&state, &settings.tools.ffmpeg, false);

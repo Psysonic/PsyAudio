@@ -1,4 +1,4 @@
-import { Check, Disc3, LoaderCircle, TriangleAlert } from "lucide-react";
+import { Check, LoaderCircle, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { fmtLen } from "../../format";
 import { plural } from "../../i18n";
@@ -6,6 +6,7 @@ import { openCtdbPage } from "../../ipc/cd";
 import { useCd } from "../../store/cd";
 import { useUi } from "../../store/ui";
 import { InlineText } from "../../ui/InlineText";
+import { CoverTile } from "./CoverTile";
 import { chooseCandidate, setMeta } from "./cdFlow";
 
 function num(v: string, fallback: number): number {
@@ -13,12 +14,11 @@ function num(v: string, fallback: number): number {
   return Number.isFinite(n) && n > 0 ? Math.min(n, 99) : fallback;
 }
 
-/** Cover, album data (edited where it stands), CUETools database and MusicBrainz state, disc IDs. */
+/** Cover (chosen by hand or from MusicBrainz), album data (edited where it stands), CUETools database and MusicBrainz state, disc IDs. */
 export function DiscHeader() {
   const { t } = useTranslation();
   const disc = useCd((s) => s.disc);
   const meta = useCd((s) => s.meta);
-  const cover = useCd((s) => s.cover);
   const ctdb = useCd((s) => s.ctdb);
   const lookup = useCd((s) => s.lookup);
   const lookupError = useCd((s) => s.lookupError);
@@ -43,9 +43,7 @@ export function DiscHeader() {
 
   return (
     <section className="disc">
-      <div className="cover">
-        {cover ? <img src={cover} alt={t("Cover")} /> : <Disc3 size={40} strokeWidth={1.5} />}
-      </div>
+      <CoverTile />
       <div className="disc-text">
         <InlineText
           id="cd-album"

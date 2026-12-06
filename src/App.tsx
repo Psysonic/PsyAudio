@@ -8,6 +8,7 @@ import { frontendReady, onDragState, onFilesAdded } from "./ipc/events";
 import { loadNamingOptions } from "./ipc/naming";
 import { BatchPage } from "./pages/batch/BatchPage";
 import { CdPage } from "./pages/cd/CdPage";
+import { coverDrop, takeCoverFile } from "./pages/cd/cdFlow";
 import { addFiles } from "./pages/convert/addFiles";
 import { ConvertPage } from "./pages/convert/ConvertPage";
 import { OverwriteQuestion } from "./pages/convert/OverwriteQuestion";
@@ -62,8 +63,16 @@ export function App() {
     // listen first, then load the settings, then show the window with its theme and language
     const listeners = [
       onFilesAdded((e) => {
-        // a folder dropped on the batch page becomes its source; everything else goes to the converter
+        // a folder dropped on the batch page becomes its source, a picture on the CD page the
+        // disc's cover; everything else goes to the converter
         void (async () => {
+          if (e.source === "drop" && useUi.getState().page === "cd") {
+            const picture = coverDrop(e.paths);
+            if (picture) {
+              await takeCoverFile(picture);
+              return;
+            }
+          }
           if (e.source === "drop" && useUi.getState().page === "batch") {
             const folder = await firstFolder(e.paths);
             if (folder) {

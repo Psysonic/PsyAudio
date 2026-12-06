@@ -42,6 +42,8 @@
     "allow-list-drives",
     "allow-read-disc",
     "allow-lookup-disc",
+    "allow-set-own-cover",
+    "allow-remove-cover",
     "allow-eject",
     "allow-measure-drive",
     "allow-open-ctdb-page",

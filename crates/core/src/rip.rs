@@ -392,7 +392,7 @@ pub fn rip_thread(c: RipContext, tracks: Vec<(usize, u8, Tags)>, cancel: Arc<Ato
         }
         if rs.folder_jpg {
             if let Some(c) = &cover {
-                let _ = std::fs::write(folder.join("folder.jpg"), c);
+                let _ = std::fs::write(folder.join(crate::cover::folder_file_name(rs.folder_art, c)), c);
             }
         }
     }
