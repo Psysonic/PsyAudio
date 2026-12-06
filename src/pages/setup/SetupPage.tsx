@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FooterBar } from "../../shell/FooterBar";
 import { PageHeader } from "../../shell/PageHeader";
+import { SourceOrder } from "../../sources/SourcesBox";
 import { useCd } from "../../store/cd";
 import { codecInfo, useEncode } from "../../store/encode";
 import { useSettings } from "../../store/settings";
@@ -194,6 +195,13 @@ export function SetupPage() {
               <StepBox icon={<Disc3 size={16} />} title={t("Format and folder of rips")}>
                 <CodecChips field="rip_codec" />
                 <RipFolderField />
+                <p className="lbl setup-sources">{t("Sources for track info")}</p>
+                <p className="hint">
+                  {t(
+                    "A CD is looked up in this order. Discogs and gnudb are set up under Settings › Sources for track info.",
+                  )}
+                </p>
+                <SourceOrder />
               </StepBox>
             )}
             {step === 5 && (

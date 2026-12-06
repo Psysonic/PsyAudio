@@ -6,6 +6,7 @@ import type { OutputMode } from "./OutputMode";
 import type { Overwrite } from "./Overwrite";
 import type { Profile } from "./Profile";
 import type { RipSettings } from "./RipSettings";
+import type { SourceSettings } from "./SourceSettings";
 import type { Tools } from "./Tools";
 import type { UiState } from "./UiState";
 import type { UpdateSettings } from "./UpdateSettings";
@@ -31,4 +32,8 @@ tag_scheme: Array<string>,
  * What the window looked like (open columns, tiles, boxes); pages are "convert", "batch",
  * "cd" and "settings".
  */
-ui: UiState, update: UpdateSettings, };
+ui: UiState, update: UpdateSettings, 
+/**
+ * Where the track info of a CD comes from, and in which order.
+ */
+sources: SourceSettings, };

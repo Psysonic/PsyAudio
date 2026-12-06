@@ -249,6 +249,8 @@ pub struct Settings {
     /// "cd" and "settings".
     pub ui: UiState,
     pub update: UpdateSettings,
+    /// Where the track info of a CD comes from, and in which order.
+    pub sources: SourceSettings,
 }
 
 /// Looking for new versions (at the start, at most once a day) and showing what is new after one.
@@ -272,6 +274,22 @@ impl Default for UpdateSettings {
     fn default() -> Self {
         UpdateSettings { auto_check: true, last_check: String::new(), skipped: String::new(), show_news: true, news_seen: String::new() }
     }
+}
+
+/// The sources of track info for a CD, as in PsyTags: asked in `order`, the first that finds
+/// the disc wins. Kept by name, so a source added later joins at the end.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct SourceSettings {
+    /// Source names in the order they are asked ("MusicBrainz", "gnudb", "Discogs").
+    pub order: Vec<String>,
+    /// Sources switched off.
+    pub off: Vec<String>,
+    /// The personal access token for Discogs ("" = Discogs is not asked).
+    pub discogs_token: String,
+    /// The user's e-mail address, which gnudb wants with every lookup ("" = gnudb is not asked).
+    pub gnudb_email: String,
 }
 
 /// The window's layout, kept between starts.
@@ -332,6 +350,7 @@ impl Default for Settings {
             tag_scheme: scheme(crate::naming::TAG_SCHEME),
             ui: UiState::default(),
             update: UpdateSettings::default(),
+            sources: SourceSettings::default(),
         }
     }
 }
@@ -503,6 +522,16 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&p).unwrap(), text, "the file stays as it was");
         assert_eq!(st.threads, Settings::default().threads);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn settings_from_before_sources_keep_musicbrainz_only() {
+        let st = Settings::from_json(r#"{"codec":"Flac"}"#);
+        assert!(st.sources.order.is_empty() && st.sources.off.is_empty());
+        assert!(st.sources.discogs_token.is_empty() && st.sources.gnudb_email.is_empty());
+        let set = Settings::from_json(r#"{"sources":{"order":["gnudb"],"gnudb_email":"a@b.c"}}"#);
+        assert_eq!(set.sources.order, ["gnudb"]);
+        assert_eq!(set.sources.gnudb_email, "a@b.c");
     }
 
     #[test]

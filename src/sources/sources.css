@@ -1,0 +1,75 @@
+/* Sources for track info: the order list, as the tag sources in PsyTags */
+
+.source-order {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.source-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+.source-row.off .source-name b {
+  color: var(--text-muted);
+}
+.source-pos {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.source-row.off .source-pos {
+  background: none;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+.source-name {
+  flex: 1;
+  min-width: 0;
+  align-items: flex-start;
+}
+.source-name > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.source-name small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.source-move {
+  display: flex;
+  gap: 2px;
+}
+.ok-text,
+.warn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ok-text {
+  color: var(--positive);
+}
+.warn-text {
+  color: var(--warning);
+}
+.hint .ok-text svg {
+  color: var(--positive);
+}
+.hint .warn-text svg {
+  color: var(--warning);
+}

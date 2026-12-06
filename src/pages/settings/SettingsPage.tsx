@@ -14,6 +14,7 @@ import {
   systemInfo,
 } from "../../ipc/system";
 import { PageHeader } from "../../shell/PageHeader";
+import { SourcesBox } from "../../sources/SourcesBox";
 import { useEncode } from "../../store/encode";
 import { useSettings } from "../../store/settings";
 import { useUi } from "../../store/ui";
@@ -464,6 +465,7 @@ export function SettingsPage() {
             </div>
             <div className="settings-col">
               <DrivesBox />
+              <SourcesBox />
               <LookBox />
               <UpdatesBox />
               <IntegrationBox info={info} />
