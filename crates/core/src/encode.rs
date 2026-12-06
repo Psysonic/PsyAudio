@@ -297,6 +297,13 @@ pub struct Env<'a> {
     pub temp: &'a Path,
 }
 
+impl Env<'_> {
+    /// The encoder program `name` (mac, mpcenc, sox): the settings path, the shipped one, the system's.
+    pub fn tool(&self, configured: &str, name: &str) -> Option<std::path::PathBuf> {
+        audio::find_encoder(configured, name, self.ffmpeg.bundled_dir.as_deref())
+    }
+}
+
 /// The FFmpeg encoder a format needs; None for formats FFmpeg does not write.
 pub fn ffmpeg_encoder(c: Codec) -> Option<&'static str> {
     Some(match c {
@@ -318,6 +325,11 @@ pub fn ffmpeg_for<'a>(c: Codec, env: &Env<'a>) -> Option<&'a Ffmpeg> {
     ffmpeg_encoder(c).and_then(|enc| env.ffmpeg.for_encoder(enc))
 }
 
+/// "The program mac is missing (Settings » Encoder programs)", with the name it has on every system.
+fn missing_program(name: &str) -> String {
+    crate::i18n::tf(crate::i18n::t("The program {prog} is missing (Settings » Encoder programs)"), &[("prog", name.to_string())])
+}
+
 /// What a format needs to work on this computer (None = ready).
 pub fn missing_requirement(c: Codec, env: &Env) -> Option<String> {
     if let Some(enc) = ffmpeg_encoder(c) {
@@ -330,22 +342,22 @@ pub fn missing_requirement(c: Codec, env: &Env) -> Option<String> {
     match c {
         Codec::Wave | Codec::Aiff => None,
         Codec::MonkeysAudio => {
-            if audio::find_tool(&env.tools.mac, "mac").is_none() {
-                Some(crate::i18n::t("Set the program mac.exe (Settings)").into())
+            if env.tool(&env.tools.mac, "mac").is_none() {
+                Some(missing_program("mac"))
             } else {
                 None
             }
         }
         Codec::Musepack => {
-            if audio::find_tool(&env.tools.mpcenc, "mpcenc").is_none() {
-                Some(crate::i18n::t("Set the program mpcenc.exe (Settings)").into())
+            if env.tool(&env.tools.mpcenc, "mpcenc").is_none() {
+                Some(missing_program("mpcenc"))
             } else {
                 None
             }
         }
         Codec::Dsd => {
-            if audio::find_tool(&env.tools.sox, "sox").is_none() {
-                Some(crate::i18n::t("Set the program sox.exe (Settings)").into())
+            if env.tool(&env.tools.sox, "sox").is_none() {
+                Some(missing_program("sox"))
             } else {
                 None
             }
@@ -638,7 +650,7 @@ pub fn encode(
             Ok(())
         }
         Codec::MonkeysAudio => {
-            let exe = audio::find_tool(&env.tools.mac, "mac").unwrap();
+            let exe = env.tool(&env.tools.mac, "mac").unwrap();
             let wav = temp_wav(env, audio, audio.bits.min(24))?;
             let r = run_cli(&exe, &[wav.display().to_string(), out.display().to_string(), APE_LEVELS[s.ape_level as usize % 5].1.to_string()], cancel);
             let _ = std::fs::remove_file(&wav);
@@ -646,7 +658,7 @@ pub fn encode(
             r
         }
         Codec::Musepack => {
-            let exe = audio::find_tool(&env.tools.mpcenc, "mpcenc").unwrap();
+            let exe = env.tool(&env.tools.mpcenc, "mpcenc").unwrap();
             let wav = temp_wav(env, audio, 16)?;
             let mut args: Vec<String> = MPC_PROFILES[s.mpc_profile as usize % MPC_PROFILES.len()].1.split_whitespace().map(|x| x.to_string()).collect();
             args.push("--overwrite".into());
@@ -658,7 +670,7 @@ pub fn encode(
             r
         }
         Codec::Dsd => {
-            let exe = audio::find_tool(&env.tools.sox, "sox").unwrap();
+            let exe = env.tool(&env.tools.sox, "sox").unwrap();
             let mut a2 = audio.clone();
             if a2.channels > 6 {
                 a2 = crate::dsp::resample(&a2, a2.rate);
@@ -754,7 +766,11 @@ mod ffmpeg_choice_tests {
 
     #[test]
     fn each_codec_gets_its_own_ffmpeg() {
-        let set = FfmpegSet { main: Some(ff(Source::System, &["libmp3lame", "aac"])), fallback: Some(ff(Source::Bundled, &["libmp3lame", "aac", "libspeex"])) };
+        let set = FfmpegSet {
+            main: Some(ff(Source::System, &["libmp3lame", "aac"])),
+            fallback: Some(ff(Source::Bundled, &["libmp3lame", "aac", "libspeex"])),
+            bundled_dir: None,
+        };
         let tools = Tools::default();
         let env = env(&set, &tools);
         assert_eq!(missing_requirement(Codec::Speex, &env), None);
@@ -765,11 +781,39 @@ mod ffmpeg_choice_tests {
 
     #[test]
     fn a_configured_ffmpeg_without_the_encoder_reports_it() {
-        let set = FfmpegSet { main: Some(ff(Source::Configured, &["libmp3lame", "aac"])), fallback: Some(ff(Source::Bundled, &["libspeex"])) };
+        let set =
+            FfmpegSet { main: Some(ff(Source::Configured, &["libmp3lame", "aac"])), fallback: Some(ff(Source::Bundled, &["libspeex"])), bundled_dir: None };
         let tools = Tools::default();
         let why = missing_requirement(Codec::Speex, &env(&set, &tools)).expect("Speex is missing");
         assert!(why.contains("libspeex"), "{why}");
         assert!(missing_requirement(Codec::Mp3, &env(&FfmpegSet::default(), &tools)).is_some(), "no FFmpeg at all");
+    }
+
+    #[test]
+    fn ape_musepack_and_dsd_use_the_programs_shipped_beside_ffmpeg() {
+        let dir = std::env::temp_dir().join(format!("psyaudio-shipped-enc-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let exe = |n: &str| if cfg!(windows) { format!("{n}.exe") } else { n.to_string() };
+        for n in ["mac", "mpcenc", "sox"] {
+            std::fs::write(dir.join(exe(n)), b"").unwrap();
+        }
+        let set = FfmpegSet { bundled_dir: Some(dir.clone()), ..FfmpegSet::default() };
+        let tools = Tools::default();
+        let env = env(&set, &tools);
+        let found: Vec<bool> = [Codec::MonkeysAudio, Codec::Musepack, Codec::Dsd].iter().map(|c| missing_requirement(*c, &env).is_none()).collect();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(found, [true, true, true]);
+    }
+
+    #[test]
+    fn a_missing_program_is_named_without_a_windows_file_name() {
+        let set = FfmpegSet::default();
+        let tools = Tools { mac: "/nowhere/mac".into(), ..Tools::default() };
+        let env = env(&set, &tools);
+        // only when no mac is installed on the computer running the test
+        if let Some(why) = missing_requirement(Codec::MonkeysAudio, &env) {
+            assert!(why.contains("mac") && !why.contains(".exe"), "{why}");
+        }
     }
 
     #[test]
@@ -788,11 +832,11 @@ mod ffmpeg_choice_tests {
     #[test]
     fn verification_reads_back_with_an_ffmpeg_that_has_ffprobe() {
         let no_probe = |source| Ffmpeg { probe: false, ..ff(source, &["wavpack"]) };
-        let set = FfmpegSet { main: Some(no_probe(Source::System)), fallback: Some(ff(Source::Bundled, &["wavpack"])) };
+        let set = FfmpegSet { main: Some(no_probe(Source::System)), fallback: Some(ff(Source::Bundled, &["wavpack"])), bundled_dir: None };
         assert_eq!(verify_reader(set.main.as_ref().unwrap(), &set), Path::new("Bundled"));
-        let with_probe = FfmpegSet { main: Some(ff(Source::System, &["wavpack"])), fallback: Some(ff(Source::Bundled, &["wavpack"])) };
+        let with_probe = FfmpegSet { main: Some(ff(Source::System, &["wavpack"])), fallback: Some(ff(Source::Bundled, &["wavpack"])), bundled_dir: None };
         assert_eq!(verify_reader(with_probe.main.as_ref().unwrap(), &with_probe), Path::new("System"));
-        let configured = FfmpegSet { main: Some(no_probe(Source::Configured)), fallback: None };
+        let configured = FfmpegSet { main: Some(no_probe(Source::Configured)), fallback: None, bundled_dir: None };
         assert_eq!(verify_reader(configured.main.as_ref().unwrap(), &configured), Path::new("Configured"));
     }
 }

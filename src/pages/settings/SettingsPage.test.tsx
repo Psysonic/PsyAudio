@@ -126,7 +126,7 @@ describe("shipped FFmpeg", () => {
   it("shows_bundled_instead_of_a_path", async () => {
     // an AppImage mounts somewhere else on every start: the path means nothing to the reader
     const shipped = "/tmp/.mount_PsyAuX/usr/lib/PsyAudio/ffmpeg/ffmpeg";
-    vi.mocked(programs).mockResolvedValue([{ key: "ffmpeg", found: shipped }]);
+    vi.mocked(programs).mockResolvedValue([{ key: "ffmpeg", found: shipped, bundled: true }]);
     useEncode.setState({
       ffmpeg: shipped,
       encoders: 12,
@@ -137,6 +137,24 @@ describe("shipped FFmpeg", () => {
     expect(await screen.findByText("FFmpeg: bundled (12 encoders)")).toBeInTheDocument();
     expect(await screen.findByPlaceholderText("bundled")).toBeInTheDocument();
     expect(document.body.textContent).not.toContain(".mount_");
+  });
+
+  it("names_every_shipped_program_bundled_and_no_windows_file_names", async () => {
+    const dir = "/tmp/.mount_PsyAuX/usr/lib/PsyAudio/ffmpeg";
+    vi.mocked(programs).mockResolvedValue([
+      { key: "ffmpeg", found: `${dir}/ffmpeg`, bundled: true },
+      { key: "mac", found: `${dir}/mac`, bundled: true },
+      { key: "mpcenc", found: `${dir}/mpcenc`, bundled: true },
+      { key: "sox", found: `${dir}/sox`, bundled: true },
+    ]);
+    render(<SettingsPage />);
+    expect(await screen.findByLabelText("Monkey's Audio (APE)")).toHaveAttribute(
+      "placeholder",
+      "bundled",
+    );
+    expect(screen.getByLabelText("Musepack")).toHaveAttribute("placeholder", "bundled");
+    expect(screen.getByLabelText("SoX for DSD")).toHaveAttribute("placeholder", "bundled");
+    expect(document.body.textContent).not.toContain(".exe");
   });
 
   it("names_the_bundled_fallback", async () => {
@@ -160,7 +178,7 @@ describe("shipped FFmpeg", () => {
     ["linux", ["sudo pacman -S ffmpeg", "sudo apt install ffmpeg", "sudo dnf install ffmpeg-free"]],
   ] as const)("shows_the_install_command_for_%s", async (os, commands) => {
     vi.mocked(systemInfo).mockResolvedValue({ cores: 8, temp_default: "/tmp", os });
-    vi.mocked(programs).mockResolvedValue([{ key: "ffmpeg", found: null }]);
+    vi.mocked(programs).mockResolvedValue([{ key: "ffmpeg", found: null, bundled: false }]);
     useEncode.setState({ ffmpeg: null, encoders: 0, ffmpegSource: null, ffmpegFallback: null });
     render(<SettingsPage />);
     for (const c of commands) expect(await screen.findByText(c)).toBeInTheDocument();
@@ -168,7 +186,7 @@ describe("shipped FFmpeg", () => {
   });
 
   it("no_install_hint_while_ffmpeg_is_still_looked_for", async () => {
-    vi.mocked(programs).mockResolvedValue([{ key: "ffmpeg", found: null }]);
+    vi.mocked(programs).mockResolvedValue([{ key: "ffmpeg", found: null, bundled: false }]);
     render(<SettingsPage />);
     await screen.findByRole("region", { name: "Encoder programs" });
     expect(screen.queryByRole("button", { name: "Open ffmpeg.org" })).toBeNull();

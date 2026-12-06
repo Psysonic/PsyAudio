@@ -92,7 +92,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 #ifdef Sign
 Source: "{#SourceDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion sign
-Source: "{#SourceDir}\*"; Excludes: "\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; FFmpeg and the encoder programs (mac, mpcenc, sox) are signed as well
+Source: "{#SourceDir}\ffmpeg\*.exe"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion sign
+Source: "{#SourceDir}\*"; Excludes: "\{#AppExe},\ffmpeg\*.exe"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 #else
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif

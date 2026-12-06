@@ -39,8 +39,8 @@ permissions:
   contents: read
 
 jobs:
-  # The FFmpeg every package ships, built from source once per system and kept in the cache
-  # until packaging/build_ffmpeg.sh changes.
+  # The FFmpeg every package ships, with the encoder programs for APE, Musepack and DSD, built
+  # from source once per system and kept in the cache until the build scripts change.
   ffmpeg:
     name: ffmpeg (${{ matrix.target }})
     runs-on: ${{ matrix.runner }}
@@ -60,19 +60,25 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ffmpeg-out
-          key: ffmpeg-${{ matrix.target }}-${{ hashFiles('packaging/build_ffmpeg.sh') }}
+          key: ffmpeg-${{ matrix.target }}-${{ hashFiles('packaging/build_ffmpeg.sh', 'packaging/build_encoders.sh', 'packaging/tools/**') }}
       - name: Build tools
         if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y nasm mingw-w64 pkg-config
+        run: sudo apt-get update && sudo apt-get install -y nasm mingw-w64 pkg-config cmake
       - name: Build tools (macOS)
         if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'macOS'
         run: brew install nasm pkgconf
       - name: Build FFmpeg
         if: steps.cache.outputs.cache-hit != 'true'
         run: bash packaging/build_ffmpeg.sh ${{ matrix.script }} ffmpeg-out
+      - name: Build the encoder programs
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash packaging/build_encoders.sh ${{ matrix.script }} ffmpeg-out
       - name: Check FFmpeg
         if: matrix.target != 'windows'
         run: bash packaging/check_ffmpeg.sh ffmpeg-out/bin/ffmpeg
+      - name: Check the encoder programs
+        if: matrix.target != 'windows'
+        run: bash packaging/check_encoders.sh ffmpeg-out/bin
       - uses: actions/upload-artifact@v7
         with:
           name: ffmpeg-${{ matrix.target }}
@@ -133,7 +139,7 @@ jobs:
           if [ "$NAME" = macos ]; then
             mkdir -p src-tauri/ffmpeg/bin
             cp -R ffmpeg-arm64/licenses src-tauri/ffmpeg/
-            for p in ffmpeg ffprobe; do
+            for p in ffmpeg ffprobe mac mpcenc sox; do
               cp "ffmpeg-x86_64/bin/$p" "src-tauri/ffmpeg/bin/$p-x86_64-apple-darwin"
               cp "ffmpeg-arm64/bin/$p" "src-tauri/ffmpeg/bin/$p-aarch64-apple-darwin"
               lipo -create "ffmpeg-x86_64/bin/$p" "ffmpeg-arm64/bin/$p" -output "src-tauri/ffmpeg/bin/$p-universal-apple-darwin"
@@ -311,7 +317,8 @@ jobs:
           esac
           ls -l out
 
-      # LGPL: the exact sources of the shipped FFmpeg and its libraries go out with every release
+      # LGPL and GPL: the exact sources of the shipped FFmpeg, its libraries and the encoder programs
+      # go out with every release
       - name: FFmpeg source archive
         if: matrix.name == 'linux'
         shell: bash
@@ -321,7 +328,7 @@ jobs:
           version=${FILE_VERSION:-$(node -p "require('./package.json').version")}
           tar -cf "out/PsyAudio-$version-FFmpeg-source.tar" \
             -C "$GITHUB_WORKSPACE/src-tauri/ffmpeg" sources licenses \
-            -C "$GITHUB_WORKSPACE" packaging/build_ffmpeg.sh
+            -C "$GITHUB_WORKSPACE" packaging/build_ffmpeg.sh packaging/build_encoders.sh packaging/tools
           tar -tvf "out/PsyAudio-$version-FFmpeg-source.tar"
 
       # The shipped FFmpeg: inside every package, outside /usr/bin, starts and can do everything
@@ -344,6 +351,11 @@ jobs:
           ff=$(find "$RUNNER_TEMP/squashfs-root" -path '*/ffmpeg/ffmpeg' -type f | head -n 1)
           echo "AppImage: $ff"
           bash packaging/check_ffmpeg.sh "$ff"
+          bash packaging/check_encoders.sh "$(dirname "$ff")"
+          for p in mac mpcenc sox; do
+            grep -qE "^-rwxr-xr-x .*/ffmpeg/$p\$" deb.txt
+            grep -qE "^-rwxr-xr-x .*/ffmpeg/$p\$" rpm.txt
+          done
       - name: Every format with the shipped FFmpeg (Linux)
         if: matrix.name == 'linux'
         shell: bash
@@ -360,7 +372,10 @@ jobs:
       - name: Check the shipped FFmpeg (Windows)
         if: matrix.name == 'windows'
         shell: bash
-        run: bash packaging/check_ffmpeg.sh "$(cygpath -u "$RUNNER_TEMP")/psyaudio-test/ffmpeg/ffmpeg.exe"
+        run: |
+          dir="$(cygpath -u "$RUNNER_TEMP")/psyaudio-test/ffmpeg"
+          bash packaging/check_ffmpeg.sh "$dir/ffmpeg.exe"
+          bash packaging/check_encoders.sh "$dir"
       - name: Uninstall the package (Windows)
         if: matrix.name == 'windows'
         shell: pwsh
@@ -378,6 +393,10 @@ jobs:
           for arch in x86_64 arm64; do lipo -archs "$ff" | grep -qw "$arch"; done
           lipo -archs "$mnt/PsyAudio.app/Contents/MacOS/ffprobe" | grep -qw x86_64
           bash packaging/check_ffmpeg.sh "$ff"
+          for p in mac mpcenc sox; do
+            for arch in x86_64 arm64; do lipo -archs "$mnt/PsyAudio.app/Contents/MacOS/$p" | grep -qw "$arch"; done
+          done
+          bash packaging/check_encoders.sh "$mnt/PsyAudio.app/Contents/MacOS"
           ls "$mnt/PsyAudio.app/Contents/Resources/ffmpeg-licenses"
           hdiutil detach "$mnt"
 
