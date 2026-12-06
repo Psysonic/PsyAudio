@@ -37,8 +37,10 @@ case "$target" in
     windows)
         exe=.exe
         host=(--host=x86_64-w64-mingw32)
+        # the posix variant of mingw-w64: Monkey's Audio uses std::thread, which the default
+        # (win32 threads) of Ubuntu's mingw-w64 lacks; -static links winpthread in
         cmake_platform=(-DCMAKE_SYSTEM_NAME=Windows
-            -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++
+            -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc-posix -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++-posix
             -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres)
         export LDFLAGS="-static"
         ;;

@@ -766,7 +766,11 @@ mod ffmpeg_choice_tests {
 
     #[test]
     fn each_codec_gets_its_own_ffmpeg() {
-        let set = FfmpegSet { main: Some(ff(Source::System, &["libmp3lame", "aac"])), fallback: Some(ff(Source::Bundled, &["libmp3lame", "aac", "libspeex"])), bundled_dir: None };
+        let set = FfmpegSet {
+            main: Some(ff(Source::System, &["libmp3lame", "aac"])),
+            fallback: Some(ff(Source::Bundled, &["libmp3lame", "aac", "libspeex"])),
+            bundled_dir: None,
+        };
         let tools = Tools::default();
         let env = env(&set, &tools);
         assert_eq!(missing_requirement(Codec::Speex, &env), None);
@@ -777,7 +781,8 @@ mod ffmpeg_choice_tests {
 
     #[test]
     fn a_configured_ffmpeg_without_the_encoder_reports_it() {
-        let set = FfmpegSet { main: Some(ff(Source::Configured, &["libmp3lame", "aac"])), fallback: Some(ff(Source::Bundled, &["libspeex"])), bundled_dir: None };
+        let set =
+            FfmpegSet { main: Some(ff(Source::Configured, &["libmp3lame", "aac"])), fallback: Some(ff(Source::Bundled, &["libspeex"])), bundled_dir: None };
         let tools = Tools::default();
         let why = missing_requirement(Codec::Speex, &env(&set, &tools)).expect("Speex is missing");
         assert!(why.contains("libspeex"), "{why}");

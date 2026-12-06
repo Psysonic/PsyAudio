@@ -211,11 +211,7 @@ fn program_list(tools: &encode::Tools, ffmpeg: Option<&psyaudio_core::ffmpeg::Ff
         Program { key, bundled: found.as_deref().is_some_and(shipped), found: found.as_deref().map(show) }
     };
     vec![
-        Program {
-            key: "ffmpeg",
-            found: ffmpeg.map(|f| show(&f.path)),
-            bundled: ffmpeg.is_some_and(|f| f.source == Source::Bundled),
-        },
+        Program { key: "ffmpeg", found: ffmpeg.map(|f| show(&f.path)), bundled: ffmpeg.is_some_and(|f| f.source == Source::Bundled) },
         tool("mac", &tools.mac),
         tool("mpcenc", &tools.mpcenc),
         tool("sox", &tools.sox),

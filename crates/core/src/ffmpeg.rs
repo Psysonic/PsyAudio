@@ -246,14 +246,22 @@ mod tests {
 
     #[test]
     fn a_missing_encoder_falls_back_only_for_a_system_ffmpeg() {
-        let system = FfmpegSet { main: Some(ff(Source::System, &["libmp3lame", "aac"], true, true)), fallback: Some(ff(Source::Bundled, ALL, true, true)), bundled_dir: None };
+        let system = FfmpegSet {
+            main: Some(ff(Source::System, &["libmp3lame", "aac"], true, true)),
+            fallback: Some(ff(Source::Bundled, ALL, true, true)),
+            bundled_dir: None,
+        };
         assert_eq!(system.for_encoder("libspeex").map(|f| f.source), Some(Source::Bundled));
         assert_eq!(system.for_encoder("libmp3lame").map(|f| f.source), Some(Source::System));
-        let configured =
-            FfmpegSet { main: Some(ff(Source::Configured, &["libmp3lame", "aac"], true, true)), fallback: Some(ff(Source::Bundled, ALL, true, true)), bundled_dir: None };
+        let configured = FfmpegSet {
+            main: Some(ff(Source::Configured, &["libmp3lame", "aac"], true, true)),
+            fallback: Some(ff(Source::Bundled, ALL, true, true)),
+            bundled_dir: None,
+        };
         assert_eq!(configured.for_encoder("libspeex").map(|f| f.source), Some(Source::Configured));
         // the fallback lacks it too: the main one, so the caller names what is missing
-        let neither = FfmpegSet { main: Some(ff(Source::System, &["aac"], true, true)), fallback: Some(ff(Source::Bundled, &["aac"], true, true)), bundled_dir: None };
+        let neither =
+            FfmpegSet { main: Some(ff(Source::System, &["aac"], true, true)), fallback: Some(ff(Source::Bundled, &["aac"], true, true)), bundled_dir: None };
         assert_eq!(neither.for_encoder("libspeex").map(|f| f.source), Some(Source::System));
         assert!(FfmpegSet::default().for_encoder("aac").is_none());
     }
@@ -262,7 +270,8 @@ mod tests {
     fn decoding_falls_back_only_for_a_system_ffmpeg() {
         let system = FfmpegSet { main: Some(ff(Source::System, ALL, false, true)), fallback: Some(ff(Source::Bundled, ALL, true, true)), bundled_dir: None };
         assert_eq!(system.for_decode().map(|f| f.source), Some(Source::Bundled));
-        let configured = FfmpegSet { main: Some(ff(Source::Configured, ALL, false, true)), fallback: Some(ff(Source::Bundled, ALL, true, true)), bundled_dir: None };
+        let configured =
+            FfmpegSet { main: Some(ff(Source::Configured, ALL, false, true)), fallback: Some(ff(Source::Bundled, ALL, true, true)), bundled_dir: None };
         assert_eq!(configured.for_decode().map(|f| f.source), Some(Source::Configured));
         let with_probe = FfmpegSet { main: Some(ff(Source::System, ALL, true, true)), fallback: Some(ff(Source::Bundled, ALL, true, true)), bundled_dir: None };
         assert_eq!(with_probe.for_decode().map(|f| f.source), Some(Source::System));
@@ -272,7 +281,8 @@ mod tests {
     fn hdcd_falls_back_like_encoders() {
         let system = FfmpegSet { main: Some(ff(Source::System, ALL, true, false)), fallback: Some(ff(Source::Bundled, ALL, true, true)), bundled_dir: None };
         assert_eq!(system.for_hdcd().map(|f| f.source), Some(Source::Bundled));
-        let configured = FfmpegSet { main: Some(ff(Source::Configured, ALL, true, false)), fallback: Some(ff(Source::Bundled, ALL, true, true)), bundled_dir: None };
+        let configured =
+            FfmpegSet { main: Some(ff(Source::Configured, ALL, true, false)), fallback: Some(ff(Source::Bundled, ALL, true, true)), bundled_dir: None };
         assert_eq!(configured.for_hdcd().map(|f| f.source), Some(Source::Configured));
     }
 
