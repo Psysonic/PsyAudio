@@ -40,6 +40,8 @@ const COMMANDS: &[&str] = &[
     "measure_drive",
     "open_ctdb_page",
     "open_ffmpeg_download",
+    "open_release_page",
+    "whats_new_highlights",
     "start_rip",
     "cancel_rip",
     "preview_rip_name",

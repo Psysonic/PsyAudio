@@ -21,7 +21,6 @@ import {
   installNow,
   installWhenFree,
   later,
-  noteLines,
   skip,
   today,
   workRunning,
@@ -175,18 +174,5 @@ describe("during a rip", () => {
     expect(workRunning()).toBe(true);
     useCd.setState({ parked: {} });
     expect(workRunning()).toBe(false);
-  });
-});
-
-describe("release notes", () => {
-  it("become short lines without links or markup", () => {
-    const notes =
-      "### Added\n\n- Rip with **several** drives at once (reported in [#12](https://x/12)).\n- Own cover\n\nText\n* Third";
-    expect(noteLines(notes)).toEqual([
-      "Rip with several drives at once (reported in #12).",
-      "Own cover",
-      "Third",
-    ]);
-    expect(noteLines("- a\n- b\n- c", 2)).toEqual(["a", "b"]);
   });
 });

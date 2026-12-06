@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 
@@ -35,4 +36,19 @@ export function install(offer: Offer, on: (e: InstallEvent) => void): Promise<vo
 
 export function restart(): Promise<void> {
   return relaunch();
+}
+
+/** The release page of `version` on GitHub, in the browser. */
+export function openReleasePage(version: string): Promise<void> {
+  return invoke<void>("open_release_page", { version });
+}
+
+/** The highlights of `version` from its release's whats-new.md (cached per version); null without
+ * a connection or without the file. */
+export async function fetchHighlights(version: string): Promise<string | null> {
+  try {
+    return (await invoke<string | null>("whats_new_highlights", { version })) ?? null;
+  } catch {
+    return null;
+  }
 }

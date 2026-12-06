@@ -3,6 +3,7 @@ import { useSettings } from "../store/settings";
 import { useUpdate } from "../store/update";
 import { CollapsibleBox } from "../ui/CollapsibleBox";
 import { Check } from "../ui/controls";
+import { openNews } from "../whatsnew/news";
 import { checkNow } from "./updateFlow";
 
 /** "2026-12-06" in the reader's language, "" for never. */
@@ -13,7 +14,7 @@ export function lastCheckText(day: string, lang: string): string {
   return new Intl.DateTimeFormat(lang || undefined, { dateStyle: "medium" }).format(d);
 }
 
-/** Settings: look for new versions at the start, or now. */
+/** Settings: look for new versions at the start, or now; what is new in this version. */
 export function UpdatesBox() {
   const { t, i18n } = useTranslation();
   const u = useSettings((s) => s.settings?.update);
@@ -46,8 +47,20 @@ export function UpdatesBox() {
           })
         }
       />
+      <Check
+        label={t("Show what is new after an update")}
+        checked={u.show_news}
+        onChange={(on) =>
+          update((s) => {
+            s.update.show_news = on;
+          })
+        }
+      />
       <div className="update-row">
         <span role="status">{line}</span>
+        <button type="button" className="btn" onClick={() => openNews()}>
+          {t("What's new")}
+        </button>
         {offer ? (
           <button
             type="button"

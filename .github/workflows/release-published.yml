@@ -74,7 +74,7 @@ jobs:
       - name: Install the Tauri CLI
         run: npm ci
       # signs the code-signed Windows installer (refuses the unsigned CI build) and writes
-      # latest.json from the CHANGELOG section and the .sig files of the release
+      # latest.json from the WHATS_NEW.md section and the .sig files of the release
       - name: Sign the Windows installer and write latest.json
         run: |
           if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then

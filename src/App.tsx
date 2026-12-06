@@ -29,6 +29,8 @@ import { type Page, useUi } from "./store/ui";
 import { applyTheme } from "./theme";
 import { UpdateDialog } from "./update/UpdateDialog";
 import { checkAtStart } from "./update/updateFlow";
+import { firstStart } from "./whatsnew/news";
+import { WhatsNewPage } from "./whatsnew/WhatsNewPage";
 
 /** `--demo=<page>` names (German, as on the command line) to pages. */
 const DEMO_PAGES: Record<string, Page> = {
@@ -109,6 +111,8 @@ export function App() {
       .then(loadSettings)
       .then(({ settings, warning }) => {
         useSettings.getState().load(settings);
+        // a fresh install has nothing new to point to; an update does
+        firstStart(settings.setup_done);
         // the first start opens the setup (a demo shows the page it names)
         const first = demoPage ? null : firstPage(settings.setup_done);
         if (first) useUi.getState().setPage(first);
@@ -151,6 +155,7 @@ export function App() {
     cd: <CdPage />,
     settings: <SettingsPage />,
     setup: <SetupPage />,
+    whatsnew: <WhatsNewPage />,
   };
 
   return (
