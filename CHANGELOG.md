@@ -9,6 +9,7 @@ Every version has its own section. The section of a version becomes the text of 
 ### Changed
 
 - This release is 1.1.0, not 1.0.1: it brings new features, so the minor version rises.
+- The key that signs in-app updates is new; versions from 1.1.0 on check updates against it.
 
 - The README links all four other Psy Suite apps and shows the wordmark as its heading, like the other apps.
 - New app icon.
