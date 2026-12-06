@@ -2,6 +2,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { FolderOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { FolderArt } from "../../ipc/bindings/FolderArt";
 import type { RipSettings } from "../../ipc/bindings/RipSettings";
 import { previewRipName } from "../../ipc/cd";
 import { openFolder, useNaming } from "../../ipc/naming";
@@ -9,7 +10,7 @@ import { useCd } from "../../store/cd";
 import { useSettings } from "../../store/settings";
 import { useUi } from "../../store/ui";
 import { ChipEditor } from "../../ui/ChipEditor";
-import { Check, Hint } from "../../ui/controls";
+import { Check, Hint, Select } from "../../ui/controls";
 import { FormatPanel } from "../convert/FormatPanel";
 
 /** Format of the rip: its own chips (with "Several formats"), settings shared with the converter. */
@@ -96,12 +97,15 @@ export function RipSavePanel() {
       t("Write CUE file"),
       t("Puts a CUE file with the track order into the album folder."),
     ],
-    ["embed_art", t("Embed cover in files"), t("Embeds the cover from MusicBrainz in every file.")],
     [
-      "folder_jpg",
-      t("Save folder.jpg"),
-      t("Also saves the cover as folder.jpg in the album folder."),
+      "embed_art",
+      t("Embed cover in files"),
+      t("Embeds the cover in every file: your own picture, otherwise the one from MusicBrainz."),
     ],
+  ];
+  const folderArt: [FolderArt, string][] = [
+    ["folder", "folder.jpg"],
+    ["cover", "cover.jpg"],
   ];
   return (
     <>
@@ -112,6 +116,21 @@ export function RipSavePanel() {
           <Hint>{hint}</Hint>
         </div>
       ))}
+      <div className="field">
+        <Check
+          label={t("Save the cover in the album folder")}
+          checked={s.rip.folder_jpg}
+          onChange={(v) => set({ folder_jpg: v })}
+        />
+        <Hint>{t("As a picture file next to the tracks; a PNG keeps .png.")}</Hint>
+      </div>
+      <Select
+        label={t("File name of the cover picture")}
+        value={s.rip.folder_art}
+        options={folderArt}
+        disabled={!s.rip.folder_jpg}
+        onChange={(v) => set({ folder_art: v })}
+      />
     </>
   );
 }

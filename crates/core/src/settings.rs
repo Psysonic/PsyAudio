@@ -78,6 +78,18 @@ pub struct DriveProfile {
     pub buffer_kb: Option<u32>,
 }
 
+/// The name of the cover picture saved in the album folder; the extension follows the picture.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub enum FolderArt {
+    /// folder.jpg (or .png)
+    #[default]
+    Folder,
+    /// cover.jpg (or .png)
+    Cover,
+}
+
 /// CD ripper settings.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -111,7 +123,10 @@ pub struct RipSettings {
     pub write_log: bool,
     pub write_cue: bool,
     pub embed_art: bool,
+    /// Save the cover as a picture file in the album folder (named by `folder_art`).
     pub folder_jpg: bool,
+    /// The name of that picture file.
+    pub folder_art: FolderArt,
     pub eject_after: bool,
     /// Stop ripping the disc after the first insecure track (default off).
     pub cancel_on_insecure: bool,
@@ -139,6 +154,7 @@ impl Default for RipSettings {
             write_cue: false,
             embed_art: true,
             folder_jpg: true,
+            folder_art: FolderArt::Folder,
             eject_after: false,
             cancel_on_insecure: false,
             name_scheme: scheme(crate::naming::CD_SCHEME),
@@ -423,6 +439,16 @@ impl Settings {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_folder_picture_name_is_kept_and_defaults_to_folder() {
+        let old = Settings::from_json(r#"{"rip":{"folder_jpg":true}}"#);
+        assert_eq!(old.rip.folder_art, FolderArt::Folder, "settings from before keep folder.jpg");
+        let st = Settings::from_json(r#"{"rip":{"folder_art":"cover"}}"#);
+        assert_eq!(st.rip.folder_art, FolderArt::Cover);
+        let back = serde_json::to_value(&st.rip).unwrap();
+        assert_eq!(back["folder_art"], "cover");
+    }
+
     use super::*;
     use crate::naming::{CD_SCHEME, CONVERT_SCHEME, TAG_SCHEME};
     fn s(v: &[&str]) -> Vec<String> {

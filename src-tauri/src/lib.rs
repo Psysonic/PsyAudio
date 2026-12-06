@@ -137,6 +137,8 @@ pub fn run() {
             cd_cmd::list_drives,
             cd_cmd::read_disc,
             cd_cmd::lookup_disc,
+            cd_cmd::set_own_cover,
+            cd_cmd::remove_cover,
             cd_cmd::eject,
             cd_cmd::measure_drive,
             cd_cmd::open_ctdb_page,

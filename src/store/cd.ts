@@ -39,8 +39,12 @@ export interface CdState {
   disc: DiscInfo | null;
   meta: DiscMetaView;
   candidates: DiscMetaView[];
-  /** Cover as a data URL. */
+  /** The cover MusicBrainz found, as a data URL. */
   cover: string | null;
+  /** A picture chosen by hand (data URL); wins over the one from MusicBrainz. */
+  ownCover: string | null;
+  /** The cover was removed: the rip writes none, even when MusicBrainz finds one later. */
+  coverRemoved: boolean;
   lookup: LookupState;
   lookupError: string | null;
   /** The CUETools database: how many rips of the disc it knows, and the disc's page. */
@@ -77,6 +81,8 @@ export const useCd = create<CdState>(() => ({
   meta: emptyMeta(),
   candidates: [],
   cover: null,
+  ownCover: null,
+  coverRemoved: false,
   lookup: "idle",
   lookupError: null,
   ctdb: { state: "idle", total: 0, url: null, reason: null },
@@ -92,3 +98,26 @@ export function ripProgress(s: Pick<CdState, "rows" | "selected">): number {
   const rows = s.rows.filter((_, i) => s.selected[i]);
   return rows.length === 0 ? 0 : rows.reduce((sum, r) => sum + r.fraction, 0) / rows.length;
 }
+
+export type CoverSource = "musicbrainz" | "own";
+
+/** The cover the header shows and the rip writes, and where it comes from (as `cd_cmd` decides). */
+export function shownCover(
+  s: Pick<CdState, "cover" | "ownCover" | "coverRemoved">,
+): { src: string; source: CoverSource } | null {
+  if (s.ownCover) return { src: s.ownCover, source: "own" };
+  if (s.coverRemoved || !s.cover) return null;
+  return { src: s.cover, source: "musicbrainz" };
+}
+
+/** What "Remove cover" leaves: an own picture gives way to MusicBrainz' one, that one goes entirely. */
+export function afterRemove(
+  s: Pick<CdState, "ownCover" | "coverRemoved">,
+): Pick<CdState, "ownCover" | "coverRemoved"> {
+  return s.ownCover
+    ? { ownCover: null, coverRemoved: s.coverRemoved }
+    : { ownCover: null, coverRemoved: true };
+}
+
+/** A new disc (or none) starts without a chosen cover. */
+export const noCoverChoice = { ownCover: null, coverRemoved: false } as const;
