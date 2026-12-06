@@ -206,6 +206,23 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    /// Every command the window can call must be listed in build.rs and granted to the main
+    /// window in capabilities/main.json; a missing one only shows at run time ("… not allowed").
+    #[test]
+    fn every_registered_command_is_allowed() {
+        let lib = include_str!("lib.rs");
+        let build = include_str!("../build.rs");
+        let granted = include_str!("../capabilities/main.json");
+        let start = lib.find("generate_handler![").expect("handler list") + "generate_handler![".len();
+        let list = &lib[start..start + lib[start..].find(']').expect("end of list")];
+        let names: Vec<&str> = list.split(',').filter_map(|e| e.trim().rsplit("::").next()).filter(|n| !n.is_empty()).collect();
+        assert!(names.len() > 30, "found only {names:?}");
+        let missing: Vec<&&str> = names.iter().filter(|n| !build.contains(&format!("\"{n}\""))).collect();
+        assert!(missing.is_empty(), "registered but not allowed in build.rs: {missing:?}");
+        let not_granted: Vec<&&str> = names.iter().filter(|n| !granted.contains(&format!("\"allow-{}\"", n.replace('_', "-")))).collect();
+        assert!(not_granted.is_empty(), "not granted in capabilities/main.json: {not_granted:?}");
+    }
+
     use super::*;
     use std::ffi::OsString;
     use std::path::Path;

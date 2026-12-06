@@ -34,6 +34,8 @@ const COMMANDS: &[&str] = &[
     "list_drives",
     "read_disc",
     "lookup_disc",
+    "set_own_cover",
+    "remove_cover",
     "eject",
     "measure_drive",
     "open_ctdb_page",
