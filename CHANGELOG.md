@@ -13,6 +13,10 @@ Every version has its own section. The section of a version becomes the text of 
 - PsyAudio introduces itself to MusicBrainz, the Cover Art Archive and the CUETools database with its real version and the project address, as MusicBrainz asks of every application.
 - The README opens with links to the other apps of the Psy Suite: Psysonic, Psysonic Mobile and PsyTags.
 
+### Fixed
+
+- On Linux with the proprietary NVIDIA driver the window no longer stays empty: PsyAudio detects that setup and turns off the WebKit renderer that fails there; other graphics cards keep GPU acceleration. `PSYAUDIO_WEBKIT_GPU_ACCEL=1` keeps the GPU path on NVIDIA as well (reported by moldavia on Discord).
+
 ## [1.0.0] - 2026-11-17
 
 The first release of PsyAudio: a bit-perfect CD ripper, a converter and a batch converter in one window.

@@ -7,6 +7,7 @@ mod commands;
 mod effects_cmd;
 mod files_cmd;
 mod jobs;
+mod linux_webkit;
 #[cfg(target_os = "macos")]
 mod mac_menu;
 mod naming_cmd;
@@ -70,6 +71,10 @@ fn send_files(app: &AppHandle, files: Vec<PathBuf>, source: &'static str) {
 }
 
 pub fn run() {
+    // first, before any thread: it may set WebKit variables in the process environment
+    #[cfg(target_os = "linux")]
+    linux_webkit::apply();
+
     let args: Vec<OsString> = std::env::args_os().collect();
     let demo = state::Demo::from_args(&args);
     let state = AppState { demo: demo.clone(), ..AppState::default() };
