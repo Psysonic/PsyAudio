@@ -45,6 +45,12 @@ DefaultDirName={localappdata}\{#AppName}
 DisableDirPage=auto
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+; Inno Setup 6.4 turns on Windows' RedirectionGuard for the setup, and PsyAudio started by it (after
+; installing, after an in-app update) inherits it: a music folder that is a junction then fails
+; with os error 448. The setup runs without elevation, so the guard protects nothing here.
+#if Ver >= EncodeVer(6, 4, 0)
+RedirectionGuard=no
+#endif
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile=..\LICENSE
