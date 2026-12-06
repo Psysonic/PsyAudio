@@ -1,8 +1,10 @@
 //! Discogs, as in PsyTags: a personal token (free at discogs.com/settings/developers), searched by
 //! artist and album, every release checked against the disc: same number of tracks, every length
 //! known and within a few seconds of the table of contents. Discogs has no disc ids, so the names
-//! come from the user or from another source. Only texts are taken, never pictures (covers there
-//! are mostly photos by users). Discogs allows 60 requests a minute with a token.
+//! come from the user or from another source, or the user pastes the address of a release. When
+//! Discogs knows the album only on vinyl or cassette, those releases are offered too, marked so.
+//! Only texts are taken, never pictures (covers there are mostly photos by users). Discogs allows
+//! 60 requests a minute with a token.
 
 use crate::cdrip::{DiscMeta, Toc};
 use crate::i18n::t;
@@ -26,10 +28,12 @@ fn escape(v: &str) -> String {
         .collect()
 }
 
-/// The search for CD releases by artist and album; without an artist by album alone (Discogs'
-/// artist filter misses some names, PsyTags asks again like this).
-pub fn search_url(artist: &str, album: &str) -> String {
-    let mut q = format!("{API}/database/search?type=release&format=CD&per_page=10&release_title={}", escape(album.trim()));
+/// The search for releases by artist and album, CDs only or (`cd_only` false) every format;
+/// without an artist by album alone (Discogs' artist filter misses some names, PsyTags asks again
+/// like this).
+pub fn search_url(artist: &str, album: &str, cd_only: bool) -> String {
+    let format = if cd_only { "&format=CD" } else { "" };
+    let mut q = format!("{API}/database/search?type=release{format}&per_page=10&release_title={}", escape(album.trim()));
     if !artist.trim().is_empty() {
         q += &format!("&artist={}", escape(artist.trim()));
     }
@@ -39,6 +43,44 @@ pub fn search_url(artist: &str, album: &str) -> String {
 /// The release ids of a search answer, best first.
 pub fn search_ids(json: &Value) -> Vec<u64> {
     json["results"].as_array().map(|a| a.iter().filter_map(|r| r["id"].as_u64()).collect()).unwrap_or_default()
+}
+
+/// A release or master page of Discogs, as pasted by the user.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Address {
+    Release(u64),
+    Master(u64),
+}
+
+/// Reads a Discogs address: "https://www.discogs.com/release/32730183-Various-Jazz-Christmas",
+/// ".../master/1495326-…", "[r32730183]", "m1495326" or the bare number of a release.
+pub fn parse_address(text: &str) -> Option<Address> {
+    let t = text.trim().trim_matches(|c| c == '[' || c == ']').to_ascii_lowercase();
+    let number = |s: &str| -> Option<u64> { s.chars().take_while(char::is_ascii_digit).collect::<String>().parse().ok() };
+    for (key, kind) in [("/release/", Address::Release as fn(u64) -> Address), ("/master/", Address::Master)] {
+        if let Some(i) = t.find(key) {
+            return number(&t[i + key.len()..]).map(kind);
+        }
+    }
+    if t.contains('/') {
+        return None;
+    }
+    let (kind, rest): (fn(u64) -> Address, &str) = match t.chars().next()? {
+        'r' => (Address::Release, &t[1..]),
+        'm' => (Address::Master, &t[1..]),
+        _ => (Address::Release, t.as_str()),
+    };
+    (rest.chars().all(|c| c.is_ascii_digit()) && !rest.is_empty()).then(|| number(rest)).flatten().map(kind)
+}
+
+/// The medium of a release when it is not a CD: "Vinyl", "Cassette"; "" for a CD.
+fn not_a_cd(release: &Value) -> String {
+    let names: Vec<&str> = release["formats"].as_array().map(|a| a.iter().filter_map(|f| f["name"].as_str()).collect()).unwrap_or_default();
+    if names.is_empty() || names.iter().any(|n| n.eq_ignore_ascii_case("CD") || n.eq_ignore_ascii_case("CDr")) {
+        String::new()
+    } else {
+        names[0].to_string()
+    }
 }
 
 /// "Band (2)" → "Band": Discogs numbers artists with the same name.
@@ -125,6 +167,7 @@ pub fn fit(release: &Value, lengths: &[i64], strict: bool) -> Option<DiscMeta> {
             disc_total: media.len() as u32,
             label: clean_name(label["name"].as_str().unwrap_or("")),
             catalog: label["catno"].as_str().filter(|c| *c != "none").unwrap_or("").to_string(),
+            format: not_a_cd(release),
             tracks: on
                 .iter()
                 .map(|tr| {
@@ -192,25 +235,54 @@ pub fn verify_token(token: &str) -> Result<String, String> {
 
 /// Searches Discogs for the disc by artist and album and keeps the releases that fit it.
 /// `strict` (the automatic lookup) needs every track length to fit; a search by hand only the
-/// number of tracks.
+/// number of tracks. Without a fitting CD the other formats are searched (an album that Discogs
+/// lists only on vinyl or cassette, with the same tracks).
 pub fn lookup(toc: &Toc, token: &str, artist: &str, album: &str, strict: bool) -> Result<Vec<DiscMeta>, String> {
     if album.trim().is_empty() && artist.trim().is_empty() {
         return Ok(Vec::new());
     }
     let mut client = Client::new(token);
-    let mut ids = search_ids(&client.get(&search_url(artist, album))?);
-    if ids.is_empty() && !artist.trim().is_empty() && !album.trim().is_empty() {
-        ids = search_ids(&client.get(&search_url("", album))?);
-    }
     let lengths = disc_lengths(toc);
-    let mut out = Vec::new();
-    for id in ids.into_iter().take(MAX_RELEASES) {
-        let release = client.get(&format!("{API}/releases/{id}"))?;
-        if let Some(meta) = fit(&release, &lengths, strict) {
-            out.push(meta);
+    let mut tried = Vec::new();
+    for cd_only in [true, false] {
+        let mut ids = search_ids(&client.get(&search_url(artist, album, cd_only))?);
+        if ids.is_empty() && !artist.trim().is_empty() && !album.trim().is_empty() {
+            ids = search_ids(&client.get(&search_url("", album, cd_only))?);
+        }
+        let mut out = Vec::new();
+        let fresh: Vec<u64> = ids.into_iter().filter(|id| !tried.contains(id)).take(MAX_RELEASES).collect();
+        tried.extend(&fresh);
+        for id in fresh {
+            let release = client.get(&format!("{API}/releases/{id}"))?;
+            if let Some(meta) = fit(&release, &lengths, strict) {
+                out.push(meta);
+            }
+        }
+        if !out.is_empty() {
+            return Ok(out);
         }
     }
-    Ok(out)
+    Ok(Vec::new())
+}
+
+/// The release behind a pasted address (a master gives its main release), checked against the
+/// disc by its number of tracks.
+pub fn lookup_address(toc: &Toc, token: &str, address: Address) -> Result<Vec<DiscMeta>, String> {
+    let mut client = Client::new(token);
+    let id = match address {
+        Address::Release(id) => id,
+        Address::Master(id) => {
+            client.get(&format!("{API}/masters/{id}"))?["main_release"].as_u64().ok_or_else(|| t("Discogs does not know this address").to_string())?
+        }
+    };
+    let release = client.get(&format!("{API}/releases/{id}"))?;
+    if release.is_null() {
+        return Err(t("Discogs does not know this address").into());
+    }
+    let lengths = disc_lengths(toc);
+    fit(&release, &lengths, false)
+        .map(|m| vec![m])
+        .ok_or_else(|| crate::i18n::tf(t("This release does not have the disc's {n} tracks"), &[("n", lengths.len().to_string())]))
 }
 
 #[cfg(test)]
@@ -271,12 +343,41 @@ mod tests {
 
     #[test]
     fn search_addresses_and_answers() {
-        let u = search_url("Band & Co", "Album: Live");
+        let u = search_url("Band & Co", "Album: Live", true);
         assert!(u.starts_with("https://api.discogs.com/database/search?type=release&format=CD"));
         assert!(u.contains("release_title=Album%3A%20Live") && u.ends_with("&artist=Band%20%26%20Co"), "{u}");
-        assert!(!search_url("", "Album").contains("artist="));
+        assert!(!search_url("", "Album", true).contains("artist="));
+        assert!(!search_url("Band", "Album", false).contains("format="), "the second search takes every format");
         assert_eq!(search_ids(&json!({"results": [{"id": 5}, {"id": 7}]})), [5, 7]);
         assert!(search_ids(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn pasted_addresses() {
+        assert_eq!(parse_address("https://www.discogs.com/release/32730183-Various-Jazz-Christmas"), Some(Address::Release(32730183)));
+        assert_eq!(parse_address(" https://www.discogs.com/de/master/1495326-Band-The-Best-Of "), Some(Address::Master(1495326)));
+        assert_eq!(parse_address("discogs.com/sell/release/42?ev=rb"), Some(Address::Release(42)));
+        assert_eq!(parse_address("[r32730183]"), Some(Address::Release(32730183)));
+        assert_eq!(parse_address("m1495326"), Some(Address::Master(1495326)));
+        assert_eq!(parse_address("32730183"), Some(Address::Release(32730183)));
+        for no in ["", "Jazz Christmas", "https://www.discogs.com/artist/123", "r12x", "https://example.org/x"] {
+            assert_eq!(parse_address(no), None, "{no}");
+        }
+    }
+
+    #[test]
+    fn vinyl_and_cassette_are_marked() {
+        let mut r = release();
+        assert_eq!(fit(&r, &[246, 178], true).unwrap().format, "", "no formats: taken as a CD");
+        r["formats"] = json!([{"name": "Vinyl"}]);
+        r["tracklist"] = json!([
+            {"position": "A1", "type_": "track", "title": "One", "duration": "4:05"},
+            {"position": "B1", "type_": "track", "title": "Two", "duration": "3:00"},
+        ]);
+        let m = fit(&r, &[246, 178], true).expect("the sides of a record are one medium");
+        assert_eq!((m.format.as_str(), m.disc, m.disc_total), ("Vinyl", 1, 1));
+        r["formats"] = json!([{"name": "CD"}, {"name": "Vinyl"}]);
+        assert_eq!(fit(&r, &[246, 178], true).unwrap().format, "", "a box with a CD counts as CD");
     }
 
     #[test]

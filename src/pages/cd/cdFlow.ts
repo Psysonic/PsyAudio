@@ -192,13 +192,14 @@ export async function askFirst(name: SourceName): Promise<void> {
 export async function discogsSearch(
   artist: string,
   album: string,
+  address = "",
   drive = shown(),
 ): Promise<boolean> {
   if (!drive) return false;
   const token = useSettings.getState().settings?.sources.discogs_token ?? "";
   patchDisc(drive, { lookup: "busy" });
   try {
-    const list = await searchDiscogs(drive, artist, album, token);
+    const list = await searchDiscogs(drive, artist, album, address, token);
     patchDisc(drive, (d) => ({
       candidates: list,
       lookup: "done",

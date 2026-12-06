@@ -4,6 +4,10 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Added
+
+- "Search Discogs …" takes the address of a release or master page from discogs.com (or its number) besides artist and album, for albums with a name too common to find. When Discogs has an album only on vinyl or cassette with the same tracks, those releases are offered too, marked "Vinyl" or "Cassette" in the list of matches (reported by Lincoln on Discord).
+
 ### Fixed
 
 - PsyAudio started by the new Windows installer (after installing or after an in-app update) can write into a music folder that is a link to another drive (a junction); it stopped with "os error 448".

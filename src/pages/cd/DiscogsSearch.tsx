@@ -3,20 +3,21 @@ import { useTranslation } from "react-i18next";
 import { useCd } from "../../store/cd";
 import { discogsSearch } from "./cdFlow";
 
-/** "Search Discogs …", as in PsyTags: artist and album (filled in from the page), then the
- * releases with the disc's number of tracks become the matches to choose from. */
+/** "Search Discogs …", as in PsyTags: artist and album (filled in from the page) or the address of
+ * a release or master page; the releases with the disc's number of tracks become the matches. */
 export function DiscogsSearch({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const meta = useCd((s) => s.meta);
   const [artist, setArtist] = useState(meta.artist);
   const [album, setAlbum] = useState(meta.album);
+  const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
-  const empty = !artist.trim() && !album.trim();
+  const empty = !artist.trim() && !album.trim() && !address.trim();
 
   const search = async () => {
     if (empty || busy) return;
     setBusy(true);
-    await discogsSearch(artist, album);
+    await discogsSearch(artist, album, address);
     setBusy(false);
     onClose();
   };
@@ -67,6 +68,25 @@ export function DiscogsSearch({ onClose }: { onClose: () => void }) {
             value={album}
             onChange={(e) => setAlbum(e.target.value)}
           />
+        </div>
+        <div className="or-rule" aria-hidden="true">
+          {t("or")}
+        </div>
+        <div className="field">
+          <label className="lbl" htmlFor="discogs-address">
+            {t("Discogs address or number")}
+          </label>
+          <input
+            id="discogs-address"
+            className="text-field"
+            value={address}
+            placeholder="https://www.discogs.com/release/…"
+            aria-describedby="discogs-address-hint"
+            onChange={(e) => setAddress(e.target.value)}
+          />
+          <span id="discogs-address-hint" className="hint-line muted">
+            {t("A release or master page from discogs.com. The address wins over the name.")}
+          </span>
         </div>
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={onClose}>

@@ -32,6 +32,7 @@ mod tests {
         let meta = DiscMeta {
             source: "Discogs".into(),
             catalog: "LBL 001".into(),
+            format: "Vinyl".into(),
             release_id: "release-1".into(),
             artist: "Band".into(),
             album: "Album".into(),
@@ -44,7 +45,7 @@ mod tests {
         };
         let back = DiscMetaView::from(&meta).into_meta();
         assert_eq!(back.release_id, "release-1");
-        assert_eq!((back.source.as_str(), back.catalog.as_str()), ("Discogs", "LBL 001"));
+        assert_eq!((back.source.as_str(), back.catalog.as_str(), back.format.as_str()), ("Discogs", "LBL 001", "Vinyl"));
         assert_eq!(back.tracks, meta.tracks);
         assert_eq!((back.disc, back.disc_total), (1, 2));
     }
@@ -298,6 +299,9 @@ pub struct DiscMetaView {
     label: String,
     #[serde(default)]
     catalog: String,
+    /// The medium when it is not a CD ("Vinyl", "Cassette"; Discogs); "" for a CD.
+    #[serde(default)]
+    format: String,
     release_id: Option<String>,
     tracks: Vec<TrackMeta>,
 }
@@ -314,6 +318,7 @@ impl From<&DiscMeta> for DiscMetaView {
             disc_total: m.disc_total,
             label: m.label.clone(),
             catalog: m.catalog.clone(),
+            format: m.format.clone(),
             release_id: (!m.release_id.is_empty()).then(|| m.release_id.clone()),
             tracks: m.tracks.iter().map(|(title, artist, isrc)| TrackMeta { title: title.clone(), artist: artist.clone(), isrc: isrc.clone() }).collect(),
         }
@@ -333,6 +338,7 @@ impl DiscMetaView {
             disc_total: self.disc_total.max(1),
             label: self.label,
             catalog: self.catalog,
+            format: self.format,
             tracks: self.tracks.into_iter().map(|tr| (tr.title, tr.artist, tr.isrc)).collect(),
         }
     }
@@ -459,13 +465,30 @@ fn ask_source(src: Source, toc: &Toc, s: &SourceSettings, names: &Names) -> Resu
     }
 }
 
-/// "Search Discogs …" by hand for the disc read last: artist and album as typed; the releases
-/// with the disc's number of tracks come back (their lengths may be unknown).
+/// "Search Discogs …" by hand for the disc read last: a pasted address of a release or master
+/// page, else artist and album as typed; the releases with the disc's number of tracks come back
+/// (their lengths may be unknown).
 #[tauri::command]
-pub async fn search_discogs(state: State<'_, AppState>, drive: String, artist: String, album: String, token: String) -> Result<Vec<DiscMetaView>, String> {
+pub async fn search_discogs(
+    state: State<'_, AppState>,
+    drive: String,
+    artist: String,
+    album: String,
+    address: String,
+    token: String,
+) -> Result<Vec<DiscMetaView>, String> {
     let d = drive_char(&drive)?;
     let toc = state.cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).toc.clone().ok_or_else(|| t("Read a CD first").to_string())?;
-    let list = tauri::async_runtime::spawn_blocking(move || discogs::lookup(&toc, &token, &artist, &album, false)).await.map_err(|e| e.to_string())??;
+    let address = match address.trim() {
+        "" => None,
+        text => Some(discogs::parse_address(text).ok_or_else(|| t("This is not a Discogs address").to_string())?),
+    };
+    let list = tauri::async_runtime::spawn_blocking(move || match address {
+        Some(a) => discogs::lookup_address(&toc, &token, a),
+        None => discogs::lookup(&toc, &token, &artist, &album, false),
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     Ok(list.iter().map(DiscMetaView::from).collect())
 }
 
