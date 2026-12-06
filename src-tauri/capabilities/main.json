@@ -50,6 +50,7 @@
     "allow-open-discogs-tokens",
     "allow-set-own-cover",
     "allow-remove-cover",
+    "allow-choose-release",
     "allow-eject",
     "allow-measure-drive",
     "allow-open-ctdb-page",
