@@ -69,8 +69,26 @@ mkdir -p "$output/bin" "$output/licenses"
 # Monkey's Audio: its own CMake project, only the command line program, linked statically
 mkdir -p "$work/mac"
 (cd "$work/mac" && unzip -q "$work/MAC_${MAC}_SDK.zip")
+mac_includes=
+if [ "$target" = windows ]; then
+    # the SDK includes Windows headers in MSVC's spelling (Windows.h); mingw's are lower case and
+    # Linux tells the two apart: links in the other spelling
+    mingw=$(dirname "$(x86_64-w64-mingw32-gcc -print-file-name=include/windows.h)")
+    [ -f "$mingw/windows.h" ] || mingw=/usr/x86_64-w64-mingw32/include
+    mkdir -p "$work/mac-headers"
+    grep -rhoE '#include *<[A-Za-z0-9_]+\.h>' "$work/mac/Source" "$work/mac/Shared" | sed -E 's/.*<(.*)>/\1/' | sort -u |
+        while read -r h; do
+            low=$(tr '[:upper:]' '[:lower:]' <<<"$h")
+            if [ "$h" != "$low" ] && [ -f "$mingw/$low" ]; then
+                ln -sf "$mingw/$low" "$work/mac-headers/$h"
+                echo "header link: $h -> $low"
+            fi
+        done
+    mac_includes="-I$work/mac-headers"
+fi
 cmake -S "$work/mac" -B "$work/mac-build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED=OFF -DBUILD_UTIL=ON \
-    ${cmake_platform[@]+"${cmake_platform[@]}"} -DCMAKE_EXE_LINKER_FLAGS="${LDFLAGS:-}"
+    ${cmake_platform[@]+"${cmake_platform[@]}"} -DCMAKE_EXE_LINKER_FLAGS="${LDFLAGS:-}" \
+    -DCMAKE_CXX_FLAGS="${CXXFLAGS:-} $mac_includes" -DCMAKE_C_FLAGS="${CFLAGS:-} $mac_includes"
 cmake --build "$work/mac-build" --parallel "$jobs"
 cp "$(find "$work/mac-build" -type f \( -name "mac$exe" -o -name "MAC$exe" \) | head -n 1)" "$output/bin/mac$exe"
 cp "$work/mac/License.txt" "$output/licenses/MonkeysAudio-BSD.txt"
