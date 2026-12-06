@@ -4,6 +4,7 @@ use crate::cdrip::{self, DiscMeta, Toc};
 use crate::convert::{self, Job, Msg, Plan};
 use crate::ctdb::{self, Entry};
 use crate::naming;
+use crate::rip_folder;
 use crate::settings::{DriveProfile, OffsetMethod, RipMode, RipSettings};
 use crate::tags::Tags;
 use serde::Serialize;
@@ -221,8 +222,22 @@ pub(crate) fn rip_buffer(stored: Option<u32>, ask: impl FnOnce() -> Option<u32>)
 }
 
 /// Rip the chosen tracks one after another, check them against the CUETools database and encode each.
+/// Claims the album folder of the first track for this rip; when another running rip holds it,
+/// `plan` writes into the rip's own folder instead. The claim lasts until it is dropped.
+pub fn claim_album_folder(plan: &mut Plan, tracks: &[(usize, u8, Tags)]) -> Option<rip_folder::FolderClaim> {
+    let codec = *plan.outputs().first()?;
+    let (_, number, tg) = tracks.first()?;
+    let src = PathBuf::from(format!("Track{number:02}.wav"));
+    let wanted = plan.destination(&src, None, tg, &crate::tags::Info::default(), codec, None).parent()?.to_path_buf();
+    let claim = rip_folder::claim(&wanted);
+    if claim.folder() != wanted {
+        plan.folder_swap = Some((wanted, claim.folder().to_path_buf()));
+    }
+    Some(claim)
+}
+
 pub fn rip_thread(c: RipContext, tracks: Vec<(usize, u8, Tags)>, cancel: Arc<AtomicBool>, tx: Sender<RipMsg>) {
-    let RipContext { letter, toc, plan, rs, ctdb: db, cover, first_audio, last_audio, meta } = c;
+    let RipContext { letter, toc, mut plan, rs, ctdb: db, cover, first_audio, last_audio, meta } = c;
     // the drive's measured offset; until it has one, the single offset of earlier versions
     let key = cdrip::drive_key(letter);
     let profile = rs.drive(&key);
@@ -264,6 +279,8 @@ pub fn rip_thread(c: RipContext, tracks: Vec<(usize, u8, Tags)>, cancel: Arc<Ato
         format!("MusicBrainz Disc-ID: {}   freedb: {:08x}", cdrip::musicbrainz_id(&toc), cdrip::freedb_id(&toc)),
         String::new(),
     ];
+    // another rip writing into the same album folder right now: this one gets its own
+    let _claim = claim_album_folder(&mut plan, &tracks);
     let mut outputs: Vec<(u8, PathBuf)> = Vec::new();
     let (ctx, crx) = channel::<Msg>();
     let mut accurate = 0;
@@ -378,7 +395,7 @@ pub fn rip_thread(c: RipContext, tracks: Vec<(usize, u8, Tags)>, cancel: Arc<Ato
             if rs.ctdb {
                 log.push(format!("CTDB: {}", ctdb::disc_url(&toc)));
             }
-            let _ = std::fs::write(folder.join(format!("{base}.log")), log.join("\r\n"));
+            let _ = rip_folder::write_beside(&folder.join(format!("{base}.log")), log.join("\r\n").as_bytes());
         }
         if rs.write_cue {
             let mut cue = format!("PERFORMER \"{}\"\r\nTITLE \"{}\"\r\n", meta.artist, meta.album);
@@ -388,11 +405,11 @@ pub fn rip_thread(c: RipContext, tracks: Vec<(usize, u8, Tags)>, cancel: Arc<Ato
                 let title = meta.tracks.get(i).map(|t| t.0.clone()).unwrap_or_default();
                 cue += &format!("FILE \"{name}\" WAVE\r\n  TRACK {n:02} AUDIO\r\n    TITLE \"{title}\"\r\n    INDEX 01 00:00:00\r\n");
             }
-            let _ = std::fs::write(folder.join(format!("{base}.cue")), cue);
+            let _ = rip_folder::write_beside(&folder.join(format!("{base}.cue")), cue.as_bytes());
         }
         if rs.folder_jpg {
             if let Some(c) = &cover {
-                let _ = std::fs::write(folder.join(crate::cover::folder_file_name(rs.folder_art, c)), c);
+                let _ = rip_folder::write_beside(&folder.join(crate::cover::folder_file_name(rs.folder_art, c)), c);
             }
         }
     }
@@ -505,5 +522,59 @@ mod rip_status_tests {
         };
         assert_eq!(offset_note(Some(&p)), "CTDB, 2026-11-14");
         assert_eq!(offset_note(None), "not measured");
+    }
+}
+
+#[cfg(test)]
+mod album_folder_tests {
+    use super::*;
+    use crate::encode::Codec;
+
+    fn plan(out: &std::path::Path) -> Plan {
+        let s = crate::settings::Settings::default();
+        let mut plan = convert::plan_from_settings(&s, Codec::Flac, crate::ffmpeg::FfmpegSet::default());
+        plan.output_mode = crate::settings::OutputMode::SingleFolder;
+        plan.output_folder = out.to_path_buf();
+        plan.scheme = s.rip.name_scheme.clone();
+        plan
+    }
+
+    fn tracks(album: &str) -> Vec<(usize, u8, Tags)> {
+        let meta = DiscMeta { artist: "Band".into(), album: album.into(), disc: 1, disc_total: 1, ..Default::default() };
+        vec![(0, 1, cdrip::tags_for_track(&meta, 1, 2, "First Song", "Band"))]
+    }
+
+    fn folder_of(plan: &Plan, tracks: &[(usize, u8, Tags)]) -> PathBuf {
+        let (_, n, tg) = &tracks[0];
+        let src = PathBuf::from(format!("Track{n:02}.wav"));
+        plan.destination(&src, None, tg, &crate::tags::Info::default(), Codec::Flac, None).parent().unwrap().to_path_buf()
+    }
+
+    #[test]
+    fn two_rips_of_one_album_at_once_write_into_two_folders() {
+        let out = std::env::temp_dir().join(format!("psyaudio-albumfolder-{}", std::process::id()));
+        let t = tracks("Album");
+        let mut first = plan(&out);
+        let mut second = plan(&out);
+        let wanted = folder_of(&first, &t);
+        let a = claim_album_folder(&mut first, &t).unwrap();
+        let b = claim_album_folder(&mut second, &t).unwrap();
+        assert_eq!(a.folder(), wanted);
+        assert!(first.folder_swap.is_none(), "the first rip writes where it always did");
+        let own = folder_of(&second, &t);
+        assert_ne!(own, wanted, "the second rip must not write into the first one's folder");
+        assert_eq!(own, b.folder());
+        assert!(own.file_name().unwrap().to_string_lossy().ends_with(" (2)"));
+        drop((a, b));
+    }
+
+    #[test]
+    fn different_albums_keep_their_folders() {
+        let out = std::env::temp_dir().join(format!("psyaudio-albumfolder2-{}", std::process::id()));
+        let (x, y) = (tracks("Album X"), tracks("Album Y"));
+        let (mut px, mut py) = (plan(&out), plan(&out));
+        let _a = claim_album_folder(&mut px, &x);
+        let _b = claim_album_folder(&mut py, &y);
+        assert!(px.folder_swap.is_none() && py.folder_swap.is_none());
     }
 }

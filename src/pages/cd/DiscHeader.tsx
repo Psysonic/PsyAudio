@@ -38,7 +38,10 @@ export function DiscHeader() {
       : { tone: "muted", text: t("CTDB: disc not in the database") },
     failed: { tone: "warn", text: `CTDB: ${ctdb.reason ?? ""}` },
   }[ctdb.state];
-  const openPage = () => openCtdbPage().catch((e: unknown) => useUi.getState().notify(String(e)));
+  const openPage = () =>
+    openCtdbPage(useCd.getState().drive ?? "").catch((e: unknown) =>
+      useUi.getState().notify(String(e)),
+    );
   const current = candidates.findIndex((c) => c.release_id === meta.release_id);
 
   return (

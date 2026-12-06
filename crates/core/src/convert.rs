@@ -50,6 +50,9 @@ pub struct Plan {
     pub temp: PathBuf,
     /// Chips for "tags from file name".
     pub tag_scheme: Vec<String>,
+    /// Outputs below the first folder go below the second instead (a rip's own album folder,
+    /// see `rip_folder`).
+    pub folder_swap: Option<(PathBuf, PathBuf)>,
 }
 
 pub enum Msg {
@@ -200,7 +203,10 @@ impl Plan {
         // ALAC and AAC share .m4a: in a multi run keep both apart
         let suffix = if self.codec == Codec::Multi && codec == Codec::Alac && self.enc.multi.contains(&Codec::AacM4a) { " (ALAC)" } else { "" };
         p.set_file_name(format!("{name}{suffix}.{}", codec.ext()));
-        p
+        match &self.folder_swap {
+            Some((from, to)) => p.strip_prefix(from).map(|rest| to.join(rest)).unwrap_or(p),
+            None => p,
+        }
     }
 }
 
@@ -557,6 +563,7 @@ pub fn plan_from_settings(s: &crate::settings::Settings, codec: Codec, ffmpeg: F
         tools: s.tools.clone(),
         temp: s.temp_dir(),
         tag_scheme: s.tag_scheme.clone(),
+        folder_swap: None,
     }
 }
 
@@ -744,6 +751,7 @@ mod safety_tests {
             tools: Tools::default(),
             temp: std::env::temp_dir(),
             tag_scheme: Vec::new(),
+            folder_swap: None,
         }
     }
     fn dir(name: &str) -> PathBuf {
@@ -964,6 +972,7 @@ mod destination_tests {
             tools: Tools::default(),
             temp: std::env::temp_dir(),
             tag_scheme: s(crate::naming::TAG_SCHEME),
+            folder_swap: None,
         }
     }
     #[test]
@@ -1635,6 +1644,7 @@ mod tests {
             tools: Tools::default(),
             temp: std::env::temp_dir(),
             tag_scheme: Vec::new(),
+            folder_swap: None,
         };
         let (tx, rx) = std::sync::mpsc::channel();
         let batch = Batch::new();
@@ -1744,6 +1754,7 @@ mod year_tests {
             tools: Tools::default(),
             temp: std::env::temp_dir(),
             tag_scheme: Vec::new(),
+            folder_swap: None,
         };
         let (tx, _rx) = std::sync::mpsc::channel();
         let job = Job { id: 0, src: PathBuf::from("Track01.wav"), root: None, tags: Some(t), audio: Some(Arc::new(a)) };

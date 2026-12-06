@@ -421,6 +421,7 @@
  "No CD drive found": "Не е намерено CD устройство",
  "No CD drive found.": "Не е намерено CD устройство.",
  "No CD drive was found.": "Не беше намерено CD устройство.",
+ "No CD read": "Няма прочетен диск",
  "No audio CD in the drive": "В устройството няма аудио диск",
  "No context menu present": "Няма контекстно меню",
  "No drive": "Няма устройство",
@@ -539,6 +540,11 @@
  "Results": "Резултати",
  "Right on both sides": "Десен от двете страни",
  "Right-click": "Десен бутон",
+ "Rip all {0} drives": {
+  "one": "Извличане от {0} устройство",
+  "other": "Извличане от всички {0} устройства"
+ },
+ "Rip finished": "Извличането завърши",
  "Rip track {0}": "Извличане на песен {0}",
  "Rip {0} tracks": {
   "one": "Извличане на {0} песен",
@@ -546,6 +552,10 @@
  },
  "Ripped (burst)": "Извлечено (burst)",
  "Ripping CD": "Извличане на диска",
+ "Ripping {0} CDs": {
+  "one": "Извличане на диска",
+  "other": "Извличане на {0} диска"
+ },
  "Rips": "Извличания",
  "Run external program": "Стартиране на външна програма",
  "Runs a command after each finished file, such as a script for post-processing.": "Изпълнява команда след всеки готов файл, например скрипт за последваща обработка.",
@@ -673,6 +683,7 @@
  "Turns stereo into mono or mono into stereo.": "Превръща стерео в моно или моно в стерео.",
  "Uncompressed (Apple)": "Некомпресиран (Apple)",
  "Uncompressed (PCM)": "Некомпресиран (PCM)",
+ "Unknown album": "Неизвестен албум",
  "Untick a file to skip it.": "Махнете отметката от файл, за да го пропуснете.",
  "Update tags": "Обновяване на таговете",
  "VBR adapts the bit rate to each track and sounds best at the same file size.": "VBR пригодява битрейта към всяка песен и звучи най-добре при същия размер на файла.",

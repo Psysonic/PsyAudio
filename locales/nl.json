@@ -421,6 +421,7 @@
  "No CD drive found": "Geen cd-drive gevonden",
  "No CD drive found.": "Geen cd-drive gevonden.",
  "No CD drive was found.": "Er is geen cd-drive gevonden.",
+ "No CD read": "Geen cd gelezen",
  "No audio CD in the drive": "Geen audio-cd in de drive",
  "No context menu present": "Geen contextmenu aanwezig",
  "No drive": "Geen drive",
@@ -539,6 +540,11 @@
  "Results": "Resultaten",
  "Right on both sides": "Rechts aan beide kanten",
  "Right-click": "Rechtsklik",
+ "Rip all {0} drives": {
+  "one": "1 station rippen",
+  "other": "Alle {0} stations rippen"
+ },
+ "Rip finished": "Rippen klaar",
  "Rip track {0}": "Track {0} rippen",
  "Rip {0} tracks": {
   "one": "{0} track rippen",
@@ -546,6 +552,10 @@
  },
  "Ripped (burst)": "Geript (burst)",
  "Ripping CD": "Cd rippen",
+ "Ripping {0} CDs": {
+  "one": "Cd rippen",
+  "other": "{0} cd's rippen"
+ },
  "Rips": "Rips",
  "Run external program": "Extern programma uitvoeren",
  "Runs a command after each finished file, such as a script for post-processing.": "Voert na elk voltooid bestand een opdracht uit, zoals een script voor nabewerking.",
@@ -673,6 +683,7 @@
  "Turns stereo into mono or mono into stereo.": "Maakt van stereo mono of van mono stereo.",
  "Uncompressed (Apple)": "Ongecomprimeerd (Apple)",
  "Uncompressed (PCM)": "Ongecomprimeerd (PCM)",
+ "Unknown album": "Onbekend album",
  "Untick a file to skip it.": "Vink een bestand uit om het over te slaan.",
  "Update tags": "Tags bijwerken",
  "VBR adapts the bit rate to each track and sounds best at the same file size.": "VBR past de bitrate aan elke track aan en klinkt het best bij dezelfde bestandsgrootte.",

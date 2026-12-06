@@ -52,7 +52,11 @@ export interface CdState {
   selected: boolean[];
   rows: TrackRow[];
   rip: RipState | null;
-  offset: { busy: boolean; fraction: number };
+  /** The offset measurement (of one drive at a time) and its share done. */
+  offset: { busy: boolean; fraction: number; drive: string | null };
+  /** The other drives' discs while one drive is shown: every field of `DriveDisc` lives at the
+   * top level for the shown drive (so the page reads it as before) and here for the rest. */
+  parked: Record<string, DriveDisc>;
   /** A measurement that would replace an offset entered by hand: waits for "Replace" or "Keep". */
   pendingProfile: { profile: DriveProfile; agreeing: number } | null;
 }
@@ -89,7 +93,8 @@ export const useCd = create<CdState>(() => ({
   selected: [],
   rows: [],
   rip: null,
-  offset: { busy: false, fraction: 0 },
+  offset: { busy: false, fraction: 0, drive: null },
+  parked: {},
   pendingProfile: null,
 }));
 
@@ -121,3 +126,91 @@ export function afterRemove(
 
 /** A new disc (or none) starts without a chosen cover. */
 export const noCoverChoice = { ownCover: null, coverRemoved: false } as const;
+
+/** What belongs to the disc in one drive. */
+export const DISC_KEYS = [
+  "reading",
+  "error",
+  "disc",
+  "meta",
+  "candidates",
+  "cover",
+  "ownCover",
+  "coverRemoved",
+  "lookup",
+  "lookupError",
+  "ctdb",
+  "selected",
+  "rows",
+  "rip",
+] as const;
+
+export type DriveDisc = Pick<CdState, (typeof DISC_KEYS)[number]>;
+
+/** A drive in which no disc was read yet. */
+export function emptyDisc(): DriveDisc {
+  return {
+    reading: false,
+    error: null,
+    disc: null,
+    meta: emptyMeta(),
+    candidates: [],
+    cover: null,
+    ownCover: null,
+    coverRemoved: false,
+    lookup: "idle",
+    lookupError: null,
+    ctdb: { state: "idle", total: 0, url: null, reason: null },
+    selected: [],
+    rows: [],
+    rip: null,
+  };
+}
+
+function pickDisc(s: CdState): DriveDisc {
+  const d = {} as Record<string, unknown>;
+  for (const k of DISC_KEYS) d[k] = s[k];
+  return d as unknown as DriveDisc;
+}
+
+/** The disc of `drive`, shown or parked. */
+export function discOf(s: CdState, drive: string): DriveDisc {
+  return drive === s.drive ? pickDisc(s) : (s.parked[drive] ?? emptyDisc());
+}
+
+/** Changes the disc of `drive`, wherever it is kept. */
+export function patchDisc(
+  drive: string,
+  patch: Partial<DriveDisc> | ((d: DriveDisc) => Partial<DriveDisc>),
+): void {
+  useCd.setState((s) => {
+    const d = discOf(s, drive);
+    const p = typeof patch === "function" ? patch(d) : patch;
+    if (drive === s.drive) return p;
+    return { parked: { ...s.parked, [drive]: { ...d, ...p } } };
+  });
+}
+
+/** Shows `drive`: the shown disc is parked, the drive's own comes to the top level. */
+export function showDrive(drive: string): void {
+  useCd.setState((s) => {
+    if (drive === s.drive) return {};
+    const parked = { ...s.parked };
+    if (s.drive) parked[s.drive] = pickDisc(s);
+    const next = parked[drive] ?? emptyDisc();
+    delete parked[drive];
+    return { ...next, drive, parked };
+  });
+}
+
+/** Every drive's disc, the shown one included, in the order of `drives`. */
+export function allDiscs(s: CdState): { drive: DriveInfo; disc: DriveDisc }[] {
+  return s.drives.map((d) => ({ drive: d, disc: discOf(s, d.id) }));
+}
+
+/** The rips running right now, with their share done: for the sidebar. */
+export function runningRips(s: CdState): { drive: string; progress: number }[] {
+  return allDiscs(s)
+    .filter(({ disc }) => disc.rip?.running)
+    .map(({ drive, disc }) => ({ drive: drive.id, progress: ripProgress(disc) }));
+}

@@ -421,6 +421,7 @@
  "No CD drive found": "No CD drive found",
  "No CD drive found.": "No CD drive found.",
  "No CD drive was found.": "No CD drive was found.",
+ "No CD read": "No CD read",
  "No audio CD in the drive": "No audio CD in the drive",
  "No context menu present": "No context menu present",
  "No drive": "No drive",
@@ -539,6 +540,11 @@
  "Results": "Results",
  "Right on both sides": "Right on both sides",
  "Right-click": "Right-click",
+ "Rip all {0} drives": {
+  "one": "Rip 1 drive",
+  "other": "Rip all {0} drives"
+ },
+ "Rip finished": "Rip finished",
  "Rip track {0}": "Rip track {0}",
  "Rip {0} tracks": {
   "one": "Rip 1 track",
@@ -546,6 +552,10 @@
  },
  "Ripped (burst)": "Ripped (burst)",
  "Ripping CD": "Ripping CD",
+ "Ripping {0} CDs": {
+  "one": "Ripping CD",
+  "other": "Ripping {0} CDs"
+ },
  "Rips": "Rips",
  "Run external program": "Run external program",
  "Runs a command after each finished file, such as a script for post-processing.": "Runs a command after each finished file, such as a script for post-processing.",
@@ -673,6 +683,7 @@
  "Turns stereo into mono or mono into stereo.": "Turns stereo into mono or mono into stereo.",
  "Uncompressed (Apple)": "Uncompressed (Apple)",
  "Uncompressed (PCM)": "Uncompressed (PCM)",
+ "Unknown album": "Unknown album",
  "Untick a file to skip it.": "Untick a file to skip it.",
  "Update tags": "Update tags",
  "VBR adapts the bit rate to each track and sounds best at the same file size.": "VBR adapts the bit rate to each track and sounds best at the same file size.",

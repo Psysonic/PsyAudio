@@ -29,7 +29,14 @@ describe("cover tile", () => {
     vi.mocked(setOwnCover).mockClear();
     vi.mocked(removeCover).mockClear();
     useUi.setState({ dragging: false });
-    useCd.setState({ disc, meta: emptyMeta(), cover: null, ownCover: null, coverRemoved: false });
+    useCd.setState({
+      drive: "G",
+      disc,
+      meta: emptyMeta(),
+      cover: null,
+      ownCover: null,
+      coverRemoved: false,
+    });
   });
 
   it("without_a_cover_the_tile_adds_one", async () => {
@@ -45,7 +52,7 @@ describe("cover tile", () => {
         filters: [expect.objectContaining({ extensions: ["jpg", "jpeg", "jfif", "png"] })],
       }),
     );
-    expect(setOwnCover).toHaveBeenCalledWith("C:/Temp/front.png");
+    expect(setOwnCover).toHaveBeenCalledWith("G", "C:/Temp/front.png");
     expect(useCd.getState().ownCover).toBe("data:image/png;base64,UE5H");
     expect(screen.getByRole("button", { name: "Replace cover" })).toBeInTheDocument();
     expect(screen.getByText("Own picture")).toBeInTheDocument();
@@ -71,7 +78,7 @@ describe("cover tile", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Remove cover" }));
     });
-    expect(removeCover).toHaveBeenCalledTimes(1);
+    expect(removeCover).toHaveBeenCalledWith("G");
     expect(screen.getByRole("button", { name: "Add cover" })).toBeInTheDocument();
   });
 
@@ -84,7 +91,7 @@ describe("cover tile", () => {
 
 describe("cover choice", () => {
   beforeEach(() => {
-    useCd.setState({ disc, cover: null, ownCover: null, coverRemoved: false });
+    useCd.setState({ drive: "G", disc, cover: null, ownCover: null, coverRemoved: false });
   });
 
   it("an_own_picture_wins_over_musicbrainz", () => {
@@ -113,7 +120,7 @@ describe("cover choice", () => {
 
   it("a_late_musicbrainz_cover_does_not_replace_the_own_one", () => {
     useCd.setState({ ownCover: "own" });
-    lookupHandler(nextDisc())({ kind: "Cover", mime: "image/jpeg", data_base64: "TUI=" });
+    lookupHandler("G", nextDisc("G"))({ kind: "Cover", mime: "image/jpeg", data_base64: "TUI=" });
     expect(shownCover(useCd.getState())?.source).toBe("own");
   });
 
