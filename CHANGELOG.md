@@ -6,6 +6,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ### Changed
 
+- This release is 1.1.0, not 1.0.1: it brings new features, so the minor version rises.
+
 - The README links all four other Psy Suite apps and shows the wordmark as its heading, like the other apps.
 - New app icon.
 - The Windows installer is made with Inno Setup, like Psysonic's: it installs for the current user without administrator rights and replaces an installed PsyAudio 1.0 in place; settings and the Explorer menu stay.
