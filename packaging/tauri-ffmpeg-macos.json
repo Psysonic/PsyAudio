@@ -1,6 +1,6 @@
 {
   "bundle": {
-    "externalBin": ["ffmpeg/bin/ffmpeg", "ffmpeg/bin/ffprobe"],
+    "externalBin": ["ffmpeg/bin/ffmpeg", "ffmpeg/bin/ffprobe", "ffmpeg/bin/mac", "ffmpeg/bin/mpcenc", "ffmpeg/bin/sox"],
     "resources": {
       "ffmpeg/licenses/": "ffmpeg-licenses/"
     }

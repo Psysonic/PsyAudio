@@ -193,6 +193,13 @@ class UpdaterManifestTests(unittest.TestCase):
         iss = (HERE.parents[1] / "packaging" / "psyaudio.iss").read_text(encoding="utf-8")
         self.assertIn("RedirectionGuard=no", iss)
 
+    def test_the_signed_setup_signs_ffmpeg_and_the_encoder_programs(self):
+        # with /DSign every program in the setup carries the signature, not only PsyAudio.exe
+        iss = (HERE.parents[1] / "packaging" / "psyaudio.iss").read_text(encoding="utf-8")
+        signed = iss.split("#ifdef Sign", 2)[2].split("#else", 1)[0]
+        self.assertIn(r'Source: "{#SourceDir}\ffmpeg\*.exe"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion sign', signed)
+        self.assertIn(r'Excludes: "\{#AppExe},\ffmpeg\*.exe"', signed)
+
     def test_the_dialog_shows_the_whats_new_section(self):
         news = "# What's New\n\n## [1.1.0]\n\n## Highlights\n\n### Drives\n\n- Several at once\n\n## [1.0.9]\n\n- old\n"
         text = updater_manifest.release_text(news, MAIN, "1.1.0")

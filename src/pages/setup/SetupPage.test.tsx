@@ -98,7 +98,7 @@ describe("setup", () => {
 
   it("setup_summary_says_bundled", async () => {
     vi.mocked(programs).mockResolvedValueOnce([
-      { key: "ffmpeg", found: "C:\\PsyAudio\\ffmpeg\\ffmpeg.exe" },
+      { key: "ffmpeg", found: "C:\\PsyAudio\\ffmpeg\\ffmpeg.exe", bundled: true },
     ]);
     useEncode.setState({
       ffmpeg: "C:\\PsyAudio\\ffmpeg\\ffmpeg.exe",

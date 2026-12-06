@@ -28,9 +28,9 @@ import "./settings.css";
 
 const PROGRAM_LABELS: Record<Program["key"], string> = {
   ffmpeg: "FFmpeg",
-  mac: "Monkey's Audio (mac.exe)",
-  mpcenc: "Musepack (mpcenc.exe)",
-  sox: "SoX for DSD (sox.exe)",
+  mac: "Monkey's Audio (APE)",
+  mpcenc: "Musepack",
+  sox: "SoX for DSD",
 };
 
 /** One program: its path (typed or picked), where it was found, and whether it was. */
@@ -39,9 +39,8 @@ function ProgramRow({ program }: { program: Program }) {
   const id = useId();
   const configured = useSettings((s) => s.settings?.tools[program.key] ?? "");
   const update = useSettings((s) => s.update);
-  // the shipped FFmpeg's path changes with every AppImage start: name it instead
-  const shipped = useEncode((s) => program.key === "ffmpeg" && s.ffmpegSource === "bundled");
-  const found = program.found && shipped ? t("bundled") : program.found;
+  // a shipped program's path changes with every AppImage start: name it instead
+  const found = program.found && program.bundled ? t("bundled") : program.found;
   const [draft, setDraft] = useState<string | null>(null);
   const commit = (value: string) => {
     setDraft(null);

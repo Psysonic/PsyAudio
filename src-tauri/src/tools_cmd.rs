@@ -195,20 +195,30 @@ pub fn set_language(lang: String) {
     psyaudio_core::i18n::set_lang(&lang);
 }
 
-/// One external program: where it was found, if at all.
+/// One external program: where it was found, if at all, and whether it is the shipped one.
 #[derive(Serialize)]
 pub struct Program {
     key: &'static str,
     found: Option<String>,
+    bundled: bool,
 }
 
-fn program_list(tools: &encode::Tools, ffmpeg: Option<PathBuf>) -> Vec<Program> {
-    let show = |p: Option<PathBuf>| p.map(|p| p.to_string_lossy().into_owned());
+fn program_list(tools: &encode::Tools, ffmpeg: Option<&psyaudio_core::ffmpeg::Ffmpeg>, bundled_dir: Option<&Path>) -> Vec<Program> {
+    let show = |p: &Path| p.to_string_lossy().into_owned();
+    let shipped = |p: &Path| bundled_dir.is_some_and(|d| p.parent() == Some(d));
+    let tool = |key: &'static str, configured: &str| {
+        let found = audio::find_encoder(configured, key, bundled_dir);
+        Program { key, bundled: found.as_deref().is_some_and(shipped), found: found.as_deref().map(show) }
+    };
     vec![
-        Program { key: "ffmpeg", found: show(ffmpeg) },
-        Program { key: "mac", found: show(audio::find_tool(&tools.mac, "mac")) },
-        Program { key: "mpcenc", found: show(audio::find_tool(&tools.mpcenc, "mpcenc")) },
-        Program { key: "sox", found: show(audio::find_tool(&tools.sox, "sox")) },
+        Program {
+            key: "ffmpeg",
+            found: ffmpeg.map(|f| show(&f.path)),
+            bundled: ffmpeg.is_some_and(|f| f.source == Source::Bundled),
+        },
+        tool("mac", &tools.mac),
+        tool("mpcenc", &tools.mpcenc),
+        tool("sox", &tools.sox),
     ]
 }
 
@@ -216,7 +226,7 @@ fn program_list(tools: &encode::Tools, ffmpeg: Option<PathBuf>) -> Vec<Program> 
 #[tauri::command]
 pub async fn programs(state: State<'_, AppState>, settings: Settings, refresh: bool) -> Result<Vec<Program>, String> {
     let cache = ffmpeg(&state, &settings.tools.ffmpeg, refresh);
-    Ok(program_list(&settings.tools, cache.set.main.map(|f| f.path)))
+    Ok(program_list(&settings.tools, cache.set.main.as_ref(), cache.set.bundled_dir.as_deref()))
 }
 
 #[cfg(test)]
@@ -230,10 +240,10 @@ mod status_tests {
 
     #[test]
     fn tool_status_names_source_and_fallback() {
-        let both = FfmpegSet { main: Some(ff("sys", Source::System)), fallback: Some(ff("shipped", Source::Bundled)) };
+        let both = FfmpegSet { main: Some(ff("sys", Source::System)), fallback: Some(ff("shipped", Source::Bundled)), bundled_dir: None };
         let s = status_of(&both);
         assert_eq!((s.ffmpeg.as_deref(), s.encoders, s.source, s.fallback.as_deref()), (Some("sys"), 2, Some(Source::System), Some("shipped")));
-        let shipped = FfmpegSet { main: Some(ff("shipped", Source::Bundled)), fallback: None };
+        let shipped = FfmpegSet { main: Some(ff("shipped", Source::Bundled)), fallback: None, bundled_dir: None };
         let s = status_of(&shipped);
         assert_eq!((s.source, s.fallback), (Some(Source::Bundled), None));
         let none = status_of(&FfmpegSet::default());
@@ -251,10 +261,25 @@ mod program_tests {
         let exe = std::env::temp_dir().join(format!("psyaudio-mac-{}.exe", std::process::id()));
         std::fs::write(&exe, b"").unwrap();
         let tools = Tools { mac: exe.to_string_lossy().into_owned(), ..Tools::default() };
-        let list = program_list(&tools, None);
+        let list = program_list(&tools, None, None);
         let _ = std::fs::remove_file(&exe);
         let keys: Vec<&str> = list.iter().map(|p| p.key).collect();
         assert_eq!(keys, ["ffmpeg", "mac", "mpcenc", "sox"]);
         assert_eq!(list[1].found.as_deref(), Some(exe.to_string_lossy().as_ref()));
+        assert!(!list[1].bundled);
+    }
+
+    #[test]
+    fn shipped_programs_are_marked_bundled() {
+        let dir = std::env::temp_dir().join(format!("psyaudio-shipped-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let name = |n: &str| if cfg!(windows) { format!("{n}.exe") } else { n.to_string() };
+        for n in ["mac", "mpcenc", "sox"] {
+            std::fs::write(dir.join(name(n)), b"").unwrap();
+        }
+        let ff = psyaudio_core::ffmpeg::Ffmpeg { path: dir.join(name("ffmpeg")), source: Source::Bundled, encoders: vec![], probe: true, hdcd: true };
+        let list = program_list(&Tools::default(), Some(&ff), Some(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(list.iter().all(|p| p.bundled && p.found.is_some()), "every program is the shipped one");
     }
 }
