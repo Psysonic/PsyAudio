@@ -28,6 +28,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 ### Fixed
 
+- PsyAudio started by the new Windows installer (after installing or after an in-app update) can write into a music folder that is a link to another drive (a junction); it stopped with "os error 448".
 - On Linux with the proprietary NVIDIA driver the window no longer stays empty: PsyAudio detects that setup and turns off the WebKit renderer that fails there; other graphics cards keep GPU acceleration. `PSYAUDIO_WEBKIT_GPU_ACCEL=1` keeps the GPU path on NVIDIA as well (reported by moldavia on Discord).
 
 ## [1.0.0] - 2026-11-17
