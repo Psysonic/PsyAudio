@@ -421,6 +421,7 @@
  "No CD drive found": "Nessuna unità CD trovata",
  "No CD drive found.": "Nessuna unità CD trovata.",
  "No CD drive was found.": "Non è stata trovata alcuna unità CD.",
+ "No CD read": "Nessun CD letto",
  "No audio CD in the drive": "Nessun CD audio nell'unità",
  "No context menu present": "Nessun menu contestuale presente",
  "No drive": "Nessuna unità",
@@ -539,6 +540,11 @@
  "Results": "Risultati",
  "Right on both sides": "Destro su entrambi i lati",
  "Right-click": "Clic destro",
+ "Rip all {0} drives": {
+  "one": "Estrai 1 unità",
+  "other": "Estrai tutte le {0} unità"
+ },
+ "Rip finished": "Estrazione completata",
  "Rip track {0}": "Estrai traccia {0}",
  "Rip {0} tracks": {
   "one": "Estrai {0} traccia",
@@ -546,6 +552,10 @@
  },
  "Ripped (burst)": "Estratto (burst)",
  "Ripping CD": "Estrazione CD",
+ "Ripping {0} CDs": {
+  "one": "Estrazione CD",
+  "other": "Estrazione di {0} CD"
+ },
  "Rips": "Estrazioni",
  "Run external program": "Esegui programma esterno",
  "Runs a command after each finished file, such as a script for post-processing.": "Esegue un comando dopo ogni file finito, come uno script di post-elaborazione.",
@@ -673,6 +683,7 @@
  "Turns stereo into mono or mono into stereo.": "Trasforma lo stereo in mono o il mono in stereo.",
  "Uncompressed (Apple)": "Non compresso (Apple)",
  "Uncompressed (PCM)": "Non compresso (PCM)",
+ "Unknown album": "Album sconosciuto",
  "Untick a file to skip it.": "Deseleziona un file per saltarlo.",
  "Update tags": "Aggiorna tag",
  "VBR adapts the bit rate to each track and sounds best at the same file size.": "Il VBR adatta il bitrate a ogni traccia e suona meglio a parità di dimensione del file.",

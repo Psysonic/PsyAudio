@@ -32,7 +32,9 @@ function settings(drives: DriveProfile[]): Settings {
 }
 
 describe("drives box", () => {
-  beforeEach(() => useCd.setState({ pendingProfile: null, offset: { busy: false, fraction: 0 } }));
+  beforeEach(() =>
+    useCd.setState({ pendingProfile: null, offset: { busy: false, fraction: 0, drive: null } }),
+  );
 
   it("lists_the_attached_drive_with_its_profile", async () => {
     useSettings.getState().load(settings([profile(667, "Ctdb")]));

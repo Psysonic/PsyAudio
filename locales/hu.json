@@ -421,6 +421,7 @@
  "No CD drive found": "Nem található CD-meghajtó",
  "No CD drive found.": "Nem található CD-meghajtó.",
  "No CD drive was found.": "Nem található CD-meghajtó.",
+ "No CD read": "Nincs beolvasott CD",
  "No audio CD in the drive": "Nincs audio CD a meghajtóban",
  "No context menu present": "Nincs helyi menü",
  "No drive": "Nincs meghajtó",
@@ -539,6 +540,11 @@
  "Results": "Eredmények",
  "Right on both sides": "Jobb mindkét oldalon",
  "Right-click": "Jobb kattintás",
+ "Rip all {0} drives": {
+  "one": "1 meghajtó rippelése",
+  "other": "Mind a(z) {0} meghajtó rippelése"
+ },
+ "Rip finished": "A rippelés kész",
  "Rip track {0}": "A(z) {0}. szám rippelése",
  "Rip {0} tracks": {
   "one": "{0} szám rippelése",
@@ -546,6 +552,10 @@
  },
  "Ripped (burst)": "Rippelve (burst)",
  "Ripping CD": "CD rippelése",
+ "Ripping {0} CDs": {
+  "one": "CD rippelése",
+  "other": "{0} CD rippelése"
+ },
  "Rips": "Ripek",
  "Run external program": "Külső program futtatása",
  "Runs a command after each finished file, such as a script for post-processing.": "Minden kész fájl után lefuttat egy parancsot, például egy utófeldolgozó szkriptet.",
@@ -673,6 +683,7 @@
  "Turns stereo into mono or mono into stereo.": "A sztereót monóvá vagy a monót sztereóvá alakítja.",
  "Uncompressed (Apple)": "Tömörítetlen (Apple)",
  "Uncompressed (PCM)": "Tömörítetlen (PCM)",
+ "Unknown album": "Ismeretlen album",
  "Untick a file to skip it.": "Vedd ki a pipát egy fájl mellől a kihagyásához.",
  "Update tags": "Címkék frissítése",
  "VBR adapts the bit rate to each track and sounds best at the same file size.": "A VBR minden számhoz igazítja a bitrátát, és azonos fájlméretnél szól a legjobban.",

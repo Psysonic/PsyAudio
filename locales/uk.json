@@ -431,6 +431,7 @@
  "No CD drive found": "CD-привід не знайдено",
  "No CD drive found.": "CD-привід не знайдено.",
  "No CD drive was found.": "CD-привід не було знайдено.",
+ "No CD read": "CD не прочитано",
  "No audio CD in the drive": "У приводі немає аудіо-CD",
  "No context menu present": "Контекстного меню немає",
  "No drive": "Немає приводу",
@@ -549,6 +550,12 @@
  "Results": "Результати",
  "Right on both sides": "Правий на обидва боки",
  "Right-click": "Правий клік",
+ "Rip all {0} drives": {
+  "one": "Ріп з {0} приводу",
+  "few": "Ріп з усіх {0} приводів",
+  "many": "Ріп з усіх {0} приводів"
+ },
+ "Rip finished": "Ріп завершено",
  "Rip track {0}": "Ріпнути трек {0}",
  "Rip {0} tracks": {
   "one": "Ріпнути {0} трек",
@@ -557,6 +564,11 @@
  },
  "Ripped (burst)": "Ріпнуто (burst)",
  "Ripping CD": "Ріп CD",
+ "Ripping {0} CDs": {
+  "one": "Ріп {0} CD",
+  "few": "Ріп {0} CD",
+  "many": "Ріп {0} CD"
+ },
  "Rips": "Ріпи",
  "Run external program": "Запустити зовнішню програму",
  "Runs a command after each finished file, such as a script for post-processing.": "Запускає команду після кожного готового файлу, наприклад скрипт постобробки.",
@@ -685,6 +697,7 @@
  "Turns stereo into mono or mono into stereo.": "Робить зі стерео моно або з моно стерео.",
  "Uncompressed (Apple)": "Без стиснення (Apple)",
  "Uncompressed (PCM)": "Без стиснення (PCM)",
+ "Unknown album": "Невідомий альбом",
  "Untick a file to skip it.": "Зніміть позначку з файлу, щоб пропустити його.",
  "Update tags": "Оновити теги",
  "VBR adapts the bit rate to each track and sounds best at the same file size.": "VBR підлаштовує бітрейт під кожен трек і звучить найкраще за того самого розміру файлу.",

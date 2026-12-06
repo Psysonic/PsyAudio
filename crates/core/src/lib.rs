@@ -17,6 +17,7 @@ pub mod loudness;
 pub mod macos;
 pub mod naming;
 pub mod rip;
+pub mod rip_folder;
 pub mod scsi;
 pub mod settings;
 pub mod tags;

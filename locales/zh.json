@@ -411,6 +411,7 @@
  "No CD drive found": "未找到 CD 光驱",
  "No CD drive found.": "未找到 CD 光驱。",
  "No CD drive was found.": "未找到任何 CD 光驱。",
+ "No CD read": "未读取 CD",
  "No audio CD in the drive": "光驱中没有音频 CD",
  "No context menu present": "没有右键菜单",
  "No drive": "无光驱",
@@ -529,12 +530,19 @@
  "Results": "结果",
  "Right on both sides": "两侧均为右声道",
  "Right-click": "右键",
+ "Rip all {0} drives": {
+  "other": "抓取全部 {0} 个光驱"
+ },
+ "Rip finished": "抓取完成",
  "Rip track {0}": "抓取音轨 {0}",
  "Rip {0} tracks": {
   "other": "抓取 {0} 条音轨"
  },
  "Ripped (burst)": "已抓取（突发）",
  "Ripping CD": "正在抓取 CD",
+ "Ripping {0} CDs": {
+  "other": "正在抓取 {0} 张 CD"
+ },
  "Rips": "抓轨记录",
  "Run external program": "运行外部程序",
  "Runs a command after each finished file, such as a script for post-processing.": "每个文件完成后运行一条命令，例如后处理脚本。",
@@ -661,6 +669,7 @@
  "Turns stereo into mono or mono into stereo.": "将立体声转为单声道，或将单声道转为立体声。",
  "Uncompressed (Apple)": "未压缩（Apple）",
  "Uncompressed (PCM)": "未压缩（PCM）",
+ "Unknown album": "未知专辑",
  "Untick a file to skip it.": "取消勾选文件即可跳过。",
  "Update tags": "更新标签",
  "VBR adapts the bit rate to each track and sounds best at the same file size.": "VBR 会为每条音轨调整码率，在相同文件大小下音质最好。",

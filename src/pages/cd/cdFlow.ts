@@ -15,10 +15,14 @@ import {
 } from "../../ipc/cd";
 import {
   afterRemove,
-  type CdState,
+  allDiscs,
+  type DriveDisc,
+  discOf,
   emptyMeta,
   emptyRow,
   noCoverChoice,
+  patchDisc,
+  showDrive,
   useCd,
 } from "../../store/cd";
 import { useSettings } from "../../store/settings";
@@ -51,78 +55,80 @@ export async function scanDrives(): Promise<void> {
   try {
     const drives = await listDrives();
     const current = useCd.getState().drive;
-    useCd.setState({
-      drives,
-      scanned: true,
-      drive: drives.some((d) => d.id === current) ? current : (drives[0]?.id ?? null),
-    });
+    useCd.setState({ drives, scanned: true });
+    const keep = drives.some((d) => d.id === current) ? current : (drives[0]?.id ?? null);
+    if (keep && keep !== current) showDrive(keep);
+    if (!keep) useCd.setState({ drive: null });
   } catch (e) {
     useCd.setState({ scanned: true });
     notify(e);
   }
 }
 
-/** Counts the discs read (and ejects): answers of a lookup for an older disc are dropped. */
-let discNumber = 0;
+/** Counts the discs read (and ejects) per drive: answers of a lookup for an older disc in the
+ * same drive are dropped. */
+const discNumbers: Record<string, number> = {};
 
-export function nextDisc(): number {
-  discNumber += 1;
-  return discNumber;
+export function nextDisc(drive: string): number {
+  discNumbers[drive] = (discNumbers[drive] ?? 0) + 1;
+  return discNumbers[drive];
 }
 
-/** Applies the lookup answers for disc `generation`, as long as it is still the disc shown. */
-export function lookupHandler(generation: number) {
+/** Applies the lookup answers for disc `generation` of `drive`, while it is still that drive's disc. */
+export function lookupHandler(drive: string, generation: number) {
   return (e: LookupEvent) => {
-    if (generation === discNumber) applyLookup(e);
+    if (generation === discNumbers[drive]) applyLookup(drive, e);
   };
 }
 
-function applyLookup(e: LookupEvent) {
-  const s = useCd.getState();
+function applyLookup(drive: string, e: LookupEvent) {
   switch (e.kind) {
     case "Candidates": {
       const first = e.list[0];
-      useCd.setState({
+      patchDisc(drive, (d) => ({
         candidates: e.list,
         lookup: "done",
         lookupError: null,
-        meta: first && s.disc ? fitted(first, s.disc) : s.meta,
-      });
+        meta: first && d.disc ? fitted(first, d.disc) : d.meta,
+      }));
       break;
     }
     case "Cover":
-      useCd.setState({ cover: `data:${e.mime};base64,${e.data_base64}` });
+      patchDisc(drive, { cover: `data:${e.mime};base64,${e.data_base64}` });
       break;
     case "Ctdb":
-      useCd.setState({ ctdb: { state: "done", total: e.total, url: e.url, reason: null } });
-      measureIfUnknown(e.total);
+      patchDisc(drive, { ctdb: { state: "done", total: e.total, url: e.url, reason: null } });
+      measureIfUnknown(drive, e.total);
       break;
     case "Failed":
-      if (e.source === "musicbrainz") useCd.setState({ lookup: "failed", lookupError: e.reason });
-      else useCd.setState({ ctdb: { state: "failed", total: 0, url: null, reason: e.reason } });
+      if (e.source === "musicbrainz") patchDisc(drive, { lookup: "failed", lookupError: e.reason });
+      else patchDisc(drive, { ctdb: { state: "failed", total: 0, url: null, reason: e.reason } });
       break;
   }
 }
 
-/** "Look up track info" (MusicBrainz), and after reading the CUETools database too. */
-export async function searchInfo(ctdb = false): Promise<void> {
-  useCd.setState((s) => ({
+const shown = () => useCd.getState().drive;
+
+/** "Look up track info" (MusicBrainz) for the shown drive, after reading also the CUETools database. */
+export async function searchInfo(ctdb = false, drive = shown()): Promise<void> {
+  if (!drive) return;
+  patchDisc(drive, (d) => ({
     lookup: "busy",
-    ctdb: ctdb ? { state: "busy", total: 0, url: null, reason: null } : s.ctdb,
+    ctdb: ctdb ? { state: "busy", total: 0, url: null, reason: null } : d.ctdb,
   }));
   try {
-    await lookupDisc(true, ctdb, lookupHandler(discNumber));
+    await lookupDisc(drive, true, ctdb, lookupHandler(drive, discNumbers[drive] ?? 0));
   } catch (e) {
-    useCd.setState({ lookup: "failed", lookupError: String(e) });
+    patchDisc(drive, { lookup: "failed", lookupError: String(e) });
   }
 }
 
-/** "Read CD": drives again, the table of contents, then the lookups. */
+/** "Read CD": drives again, the table of contents of the shown drive, then the lookups. */
 export async function readCd(): Promise<void> {
   await scanDrives();
-  const drive = useCd.getState().drive;
+  const drive = shown();
   if (!drive) return;
-  useCd.setState({
+  patchDisc(drive, {
     reading: true,
     error: null,
     disc: null,
@@ -131,10 +137,10 @@ export async function readCd(): Promise<void> {
     candidates: [],
     rip: null,
   });
-  nextDisc();
+  nextDisc(drive);
   try {
     const disc = await readDisc(drive);
-    useCd.setState({
+    patchDisc(drive, {
       disc,
       meta: defaultMeta(disc),
       selected: disc.tracks.map(() => true),
@@ -142,21 +148,21 @@ export async function readCd(): Promise<void> {
       lookup: "idle",
       ctdb: { state: "idle", total: 0, url: null, reason: null },
     });
-    void searchInfo(useSettings.getState().settings?.rip.ctdb ?? true);
+    void searchInfo(useSettings.getState().settings?.rip.ctdb ?? true, drive);
   } catch (e) {
-    useCd.setState({ error: String(e) });
+    patchDisc(drive, { error: String(e) });
   } finally {
-    useCd.setState({ reading: false });
+    patchDisc(drive, { reading: false });
   }
 }
 
 export async function ejectCd(): Promise<void> {
-  const drive = useCd.getState().drive;
+  const drive = shown();
   if (!drive) return;
   try {
     await ejectDisc(drive);
-    nextDisc();
-    useCd.setState({
+    nextDisc(drive);
+    patchDisc(drive, {
       disc: null,
       cover: null,
       ...noCoverChoice,
@@ -181,10 +187,10 @@ export function setMeta(change: (m: DiscMetaView) => void) {
   useCd.setState({ meta });
 }
 
-let queued: RipEvent[] = [];
+let queued: { drive: string; e: RipEvent }[] = [];
 let scheduled = false;
 
-function applyRip(s: CdState, e: RipEvent): Partial<CdState> {
+export function applyRip(s: DriveDisc, e: RipEvent): Partial<DriveDisc> {
   const rows = s.rows.slice();
   switch (e.kind) {
     case "Progress": {
@@ -204,24 +210,32 @@ function applyRip(s: CdState, e: RipEvent): Partial<CdState> {
   }
 }
 
-/** Events come in bursts: applied once per frame. */
-function enqueue(e: RipEvent) {
-  queued.push(e);
-  if (scheduled) return;
-  scheduled = true;
-  requestAnimationFrame(() => {
-    scheduled = false;
-    const events = queued;
-    queued = [];
-    for (const ev of events) useCd.setState((s) => applyRip(s, ev));
-  });
+/** Events come in bursts: applied once per frame, each to its own drive. */
+function enqueue(drive: string) {
+  return (e: RipEvent) => {
+    queued.push({ drive, e });
+    if (scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(() => {
+      scheduled = false;
+      const events = queued;
+      queued = [];
+      for (const ev of events) patchDisc(ev.drive, (d) => applyRip(d, ev.e));
+    });
+  };
 }
 
-/** "N Titel rippen". */
-export async function rip(): Promise<void> {
+/** Whether `disc` can be ripped now: read, tracks ticked, not ripping. */
+export function ripReady(disc: DriveDisc): boolean {
+  return !!disc.disc && !disc.rip?.running && disc.selected.some(Boolean);
+}
+
+/** "Rip N tracks" for the shown drive (or `drive`). */
+export async function rip(drive = shown()): Promise<void> {
   const settings = useSettings.getState().settings;
-  const s = useCd.getState();
-  if (!settings || !s.disc) return;
+  if (!settings || !drive) return;
+  const s = discOf(useCd.getState(), drive);
+  if (!s.disc) return;
   const tracks = s.disc.tracks.map((tr, i) => ({
     number: tr.number,
     title: s.meta.tracks[i]?.title ?? "",
@@ -229,29 +243,36 @@ export async function rip(): Promise<void> {
     isrc: s.meta.tracks[i]?.isrc ?? "",
     selected: s.selected[i] ?? false,
   }));
-  useCd.setState({
+  patchDisc(drive, {
     rows: s.disc.tracks.map(emptyRow),
     rip: { running: true, startedAt: Date.now(), summary: null, log: [] },
   });
   try {
-    await startRip(settings, tracks, s.meta, enqueue);
+    await startRip(drive, settings, tracks, s.meta, enqueue(drive));
   } catch (e) {
-    useCd.setState({ rip: null });
+    patchDisc(drive, { rip: null });
     notify(e);
   }
 }
 
-export function cancel() {
-  void cancelRip();
+/** "Rip all": every drive with a disc ready starts its own rip. */
+export async function ripAll(): Promise<void> {
+  const ready = allDiscs(useCd.getState()).filter(({ disc }) => ripReady(disc));
+  await Promise.all(ready.map(({ drive }) => rip(drive.id)));
+}
+
+export function cancel(drive = shown()) {
+  if (drive) void cancelRip(drive);
 }
 
 /** A drive without a measured offset is measured with the first disc the CUETools database knows;
  * with a disc it does not know, the next disc is tried. */
-function measureIfUnknown(total: number): void {
+function measureIfUnknown(drive: string, total: number): void {
   const settings = useSettings.getState().settings;
-  const { drives, drive, offset, rip } = useCd.getState();
-  const current = drives.find((d) => d.id === drive);
-  if (!settings?.rip.ctdb || !drive || !current || offset.busy || rip?.running) return;
+  const state = useCd.getState();
+  const current = state.drives.find((d) => d.id === drive);
+  if (!settings?.rip.ctdb || !current || state.offset.busy || discOf(state, drive).rip?.running)
+    return;
   if (settings.rip.drives.some((p) => p.model === driveKey(current))) return;
   if (total > 0) void measure(drive, true);
   else notify(t("CTDB does not know this CD – PsyAudio measures the offset with the next CD"));
@@ -273,10 +294,11 @@ export function coverDrop(paths: string[]): string | null {
 
 /** Takes the picture at `path` as the disc's cover (chosen or dropped). */
 export async function takeCoverFile(path: string): Promise<void> {
-  if (!useCd.getState().disc) return;
+  const drive = shown();
+  if (!drive || !useCd.getState().disc) return;
   try {
-    const c = await setOwnCover(path);
-    useCd.setState({ ownCover: `data:${c.mime};base64,${c.data_base64}` });
+    const c = await setOwnCover(drive, path);
+    patchDisc(drive, { ownCover: `data:${c.mime};base64,${c.data_base64}` });
   } catch (e) {
     notify(e);
   }
@@ -284,9 +306,11 @@ export async function takeCoverFile(path: string): Promise<void> {
 
 /** "Remove cover". */
 export async function removeCover(): Promise<void> {
+  const drive = shown();
+  if (!drive) return;
   try {
-    await removeCoverIpc();
-    useCd.setState((s) => afterRemove(s));
+    await removeCoverIpc(drive);
+    patchDisc(drive, (d) => afterRemove(d));
   } catch (e) {
     notify(e);
   }

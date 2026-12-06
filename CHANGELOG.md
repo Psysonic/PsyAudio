@@ -16,6 +16,7 @@ Every version has its own section. The section of a version becomes the text of 
 ### Added
 
 - Choose the cover in the CD ripper: click the cover tile (or press Enter on it) to pick a JPEG or PNG, or drop a picture on the CD page; the × removes it. Your own picture wins over the one from MusicBrainz and goes into every file and, if wanted, into the album folder as folder.jpg or cover.jpg (a PNG keeps .png). Discs without a match get a cover this way too (reported by Lincoln on Discord).
+- Rip with several CD drives at once: with two or more drives the CD page shows one tab per drive, each with its own disc, titles, cover and progress; "Rip all" starts every drive with a disc ready, and the sidebar counts the running rips. With one drive the page stays as before. Two rips that would write into the same album folder at once get a folder each ("Album (2)"), and a rip never replaces an existing log, CUE file or folder image: a different one is kept and the new one gets a number (reported by Lincoln on Discord).
 
 ### Fixed
 
