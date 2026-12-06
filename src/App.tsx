@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { demoBatch, demoCd, demoFiles } from "./demo";
-import { resolveLanguage, setLanguage } from "./i18n";
+import { plural, resolveLanguage, setLanguage } from "./i18n";
 import { demoState, loadSettings } from "./ipc/commands";
 import { refreshEncode } from "./ipc/encode";
 import { frontendReady, onDragState, onFilesAdded } from "./ipc/events";
@@ -18,7 +18,7 @@ import { CloseDialog } from "./shell/CloseDialog";
 import { Sidebar } from "./shell/Sidebar";
 import { Toast } from "./shell/Toast";
 import { firstFolder, useBatch } from "./store/batch";
-import { ripProgress, useCd } from "./store/cd";
+import { runningRips, useCd } from "./store/cd";
 import { loadEffectCatalogue } from "./store/effects";
 import { useEncode } from "./store/encode";
 import { useFiles } from "./store/files";
@@ -52,11 +52,16 @@ export function App() {
   const runProgress = useRun((s) => s.run?.maxOverall ?? 0);
   const runJob = runTitle ? { label: runTitle, progress: runProgress } : null;
   // the rip in the sidebar too (it may run during a conversion)
-  const ripRunning = useCd((s) => s.rip?.running ?? false);
-  const ripDone = useCd((s) => (s.rip?.running ? ripProgress(s) : 0));
+  // (every drive's rip as one line; plain numbers, so the selectors stay stable)
+  const ripCount = useCd((s) => runningRips(s).length);
+  const ripDone = useCd((s) => {
+    const rips = runningRips(s);
+    return rips.length ? rips.reduce((sum, r) => sum + r.progress, 0) / rips.length : 0;
+  });
+  const ripLabel = t(plural(ripCount, "Ripping CD", "Ripping {0} CDs"), { 0: String(ripCount) });
   const jobs = [
     ...(runJob ? [runJob] : []),
-    ...(ripRunning ? [{ label: t("Ripping CD"), progress: ripDone }] : []),
+    ...(ripCount > 0 ? [{ label: ripLabel, progress: ripDone }] : []),
   ];
   const lang = settings?.lang;
   const tools = settings ? JSON.stringify(settings.tools) : undefined;

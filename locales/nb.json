@@ -435,6 +435,7 @@
  "No CD drive found": "Ingen CD-stasjon funnet",
  "No CD drive found.": "Ingen CD-stasjon funnet.",
  "No CD drive was found.": "Det ble ikke funnet noen CD-stasjon.",
+ "No CD read": "Ingen CD lest",
  "No audio CD in the drive": "Ingen lyd-CD i stasjonen",
  "No context menu present": "Ingen høyreklikkmeny finnes",
  "No drive": "Ingen stasjon",
@@ -560,6 +561,11 @@
  "Results": "Resultater",
  "Right on both sides": "Høyre på begge sider",
  "Right-click": "Høyreklikk",
+ "Rip all {0} drives": {
+  "one": "Rip 1 stasjon",
+  "other": "Rip alle {0} stasjoner"
+ },
+ "Rip finished": "Ripping ferdig",
  "Rip track {0}": "Ripp spor {0}",
  "Rip {0} tracks": {
   "one": "Ripp {0} spor",
@@ -567,6 +573,10 @@
  },
  "Ripped (burst)": "Rippet (burst)",
  "Ripping CD": "Ripper CD",
+ "Ripping {0} CDs": {
+  "one": "Ripper CD",
+  "other": "Ripper {0} CD-er"
+ },
  "Rips": "Rippinger",
  "Run external program": "Kjør eksternt program",
  "Runs a command after each finished file, such as a script for post-processing.": "Kjører en kommando etter hver ferdig fil, for eksempel et skript for etterbehandling.",
@@ -701,6 +711,7 @@
  "Turns stereo into mono or mono into stereo.": "Gjør stereo om til mono eller mono om til stereo.",
  "Uncompressed (Apple)": "Ukomprimert (Apple)",
  "Uncompressed (PCM)": "Ukomprimert (PCM)",
+ "Unknown album": "Ukjent album",
  "Untick a file to skip it.": "Fjern haken for en fil for å hoppe over den.",
  "Update now": "Oppdater nå",
  "Update tags": "Oppdater tagger",

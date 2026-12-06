@@ -425,6 +425,7 @@
  "No CD drive found": "CD ドライブが見つかりません",
  "No CD drive found.": "CD ドライブが見つかりません。",
  "No CD drive was found.": "CD ドライブが見つかりませんでした。",
+ "No CD read": "CD が読み込まれていません",
  "No audio CD in the drive": "ドライブにオーディオ CD がありません",
  "No context menu present": "右クリックメニューはありません",
  "No drive": "ドライブなし",
@@ -550,12 +551,19 @@
  "Results": "結果",
  "Right on both sides": "両側を右に",
  "Right-click": "右クリック",
+ "Rip all {0} drives": {
+  "other": "{0} 台のドライブをすべてリッピング"
+ },
+ "Rip finished": "リッピング完了",
  "Rip track {0}": "トラック {0} をリップ",
  "Rip {0} tracks": {
   "other": "{0} トラックをリップ"
  },
  "Ripped (burst)": "リップ済み（バースト）",
  "Ripping CD": "CD をリッピング中",
+ "Ripping {0} CDs": {
+  "other": "{0} 枚の CD をリッピング中"
+ },
  "Rips": "リップ",
  "Run external program": "外部プログラムを実行",
  "Runs a command after each finished file, such as a script for post-processing.": "ファイルが完成するたびにコマンドを実行します（後処理スクリプトなど）。",
@@ -689,6 +697,7 @@
  "Turns stereo into mono or mono into stereo.": "ステレオをモノラルに、またはモノラルをステレオにします。",
  "Uncompressed (Apple)": "非圧縮（Apple）",
  "Uncompressed (PCM)": "非圧縮（PCM）",
+ "Unknown album": "不明なアルバム",
  "Untick a file to skip it.": "チェックを外したファイルはスキップされます。",
  "Update now": "今すぐアップデート",
  "Update tags": "タグを更新",

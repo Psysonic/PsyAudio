@@ -435,6 +435,7 @@
  "No CD drive found": "Δεν βρέθηκε μονάδα CD",
  "No CD drive found.": "Δεν βρέθηκε μονάδα CD.",
  "No CD drive was found.": "Δεν βρέθηκε καμία μονάδα CD.",
+ "No CD read": "Δεν διαβάστηκε CD",
  "No audio CD in the drive": "Δεν υπάρχει CD ήχου στη μονάδα",
  "No context menu present": "Δεν υπάρχει μενού δεξιού κλικ",
  "No drive": "Καμία μονάδα",
@@ -560,6 +561,11 @@
  "Results": "Αποτελέσματα",
  "Right on both sides": "Δεξί και στις δύο πλευρές",
  "Right-click": "Δεξί κλικ",
+ "Rip all {0} drives": {
+  "one": "Αντιγραφή 1 μονάδας",
+  "other": "Αντιγραφή και των {0} μονάδων"
+ },
+ "Rip finished": "Η αντιγραφή ολοκληρώθηκε",
  "Rip track {0}": "Ripping κομματιού {0}",
  "Rip {0} tracks": {
   "one": "Ripping {0} κομματιού",
@@ -567,6 +573,10 @@
  },
  "Ripped (burst)": "Έγινε ripping (burst)",
  "Ripping CD": "Ripping CD",
+ "Ripping {0} CDs": {
+  "one": "Αντιγραφή CD",
+  "other": "Αντιγραφή {0} CD"
+ },
  "Rips": "Rippings",
  "Run external program": "Εκτέλεση εξωτερικού προγράμματος",
  "Runs a command after each finished file, such as a script for post-processing.": "Εκτελεί μια εντολή μετά από κάθε έτοιμο αρχείο, όπως ένα σενάριο για μεταεπεξεργασία.",
@@ -701,6 +711,7 @@
  "Turns stereo into mono or mono into stereo.": "Κάνει το stereo mono ή το mono stereo.",
  "Uncompressed (Apple)": "Ασυμπίεστο (Apple)",
  "Uncompressed (PCM)": "Ασυμπίεστο (PCM)",
+ "Unknown album": "Άγνωστο άλμπουμ",
  "Untick a file to skip it.": "Ξετσέκαρε ένα αρχείο για να το παραλείψεις.",
  "Update now": "Ενημέρωση τώρα",
  "Update tags": "Ενημέρωση ετικετών",

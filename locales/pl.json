@@ -445,6 +445,7 @@
  "No CD drive found": "Nie znaleziono napędu CD",
  "No CD drive found.": "Nie znaleziono napędu CD.",
  "No CD drive was found.": "Nie znaleziono żadnego napędu CD.",
+ "No CD read": "Nie odczytano płyty",
  "No audio CD in the drive": "Brak płyty audio w napędzie",
  "No context menu present": "Brak menu kontekstowego",
  "No drive": "Brak napędu",
@@ -570,6 +571,12 @@
  "Results": "Wyniki",
  "Right on both sides": "Prawy na obie strony",
  "Right-click": "Prawy przycisk",
+ "Rip all {0} drives": {
+  "one": "Zgraj z {0} napędu",
+  "few": "Zgraj ze wszystkich {0} napędów",
+  "many": "Zgraj ze wszystkich {0} napędów"
+ },
+ "Rip finished": "Zgrywanie zakończone",
  "Rip track {0}": "Zgraj utwór {0}",
  "Rip {0} tracks": {
   "one": "Zgraj {0} utwór",
@@ -578,6 +585,11 @@
  },
  "Ripped (burst)": "Zgrano (burst)",
  "Ripping CD": "Zgrywanie płyty",
+ "Ripping {0} CDs": {
+  "one": "Zgrywanie płyty",
+  "few": "Zgrywanie {0} płyt",
+  "many": "Zgrywanie {0} płyt"
+ },
  "Rips": "Zgrania",
  "Run external program": "Uruchom program zewnętrzny",
  "Runs a command after each finished file, such as a script for post-processing.": "Uruchamia polecenie po każdym gotowym pliku, np. skrypt do dalszej obróbki.",
@@ -713,6 +725,7 @@
  "Turns stereo into mono or mono into stereo.": "Zamienia stereo w mono albo mono w stereo.",
  "Uncompressed (Apple)": "Nieskompresowany (Apple)",
  "Uncompressed (PCM)": "Nieskompresowany (PCM)",
+ "Unknown album": "Nieznany album",
  "Untick a file to skip it.": "Odznacz plik, aby go pominąć.",
  "Update now": "Zaktualizuj teraz",
  "Update tags": "Zaktualizuj tagi",

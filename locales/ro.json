@@ -445,6 +445,7 @@
  "No CD drive found": "Nicio unitate CD găsită",
  "No CD drive found.": "Nicio unitate CD găsită.",
  "No CD drive was found.": "Nu a fost găsită nicio unitate CD.",
+ "No CD read": "Niciun CD citit",
  "No audio CD in the drive": "Niciun CD audio în unitate",
  "No context menu present": "Nu există meniu contextual",
  "No drive": "Nicio unitate",
@@ -570,6 +571,12 @@
  "Results": "Rezultate",
  "Right on both sides": "Dreapta pe ambele părți",
  "Right-click": "Clic dreapta",
+ "Rip all {0} drives": {
+  "one": "Extrage de pe {0} unitate",
+  "few": "Extrage de pe toate cele {0} unități",
+  "other": "Extrage de pe toate cele {0} de unități"
+ },
+ "Rip finished": "Extragere încheiată",
  "Rip track {0}": "Extrage piesa {0}",
  "Rip {0} tracks": {
   "one": "Extrage {0} piesă",
@@ -578,6 +585,11 @@
  },
  "Ripped (burst)": "Extras (burst)",
  "Ripping CD": "Se extrage CD-ul",
+ "Ripping {0} CDs": {
+  "one": "Se extrage CD-ul",
+  "few": "Se extrag {0} CD-uri",
+  "other": "Se extrag {0} de CD-uri"
+ },
  "Rips": "Extrageri",
  "Run external program": "Rulează program extern",
  "Runs a command after each finished file, such as a script for post-processing.": "Rulează o comandă după fiecare fișier terminat, de exemplu un script de postprocesare.",
@@ -713,6 +725,7 @@
  "Turns stereo into mono or mono into stereo.": "Transformă stereo în mono sau mono în stereo.",
  "Uncompressed (Apple)": "Necomprimat (Apple)",
  "Uncompressed (PCM)": "Necomprimat (PCM)",
+ "Unknown album": "Album necunoscut",
  "Untick a file to skip it.": "Debifează un fișier pentru a-l omite.",
  "Update now": "Actualizează acum",
  "Update tags": "Actualizează etichetele",

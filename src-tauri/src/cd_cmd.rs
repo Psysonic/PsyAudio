@@ -1,7 +1,6 @@
 //! The CD ripper: drives, reading the disc, MusicBrainz and the CUETools database, the drive offset, the rip.
 //! Everything that touches the drive or the network runs off the window's thread.
 
-use crate::jobs::Kind;
 use crate::run_cmd::ProgressGate;
 use crate::state::AppState;
 use base64::Engine;
@@ -74,7 +73,7 @@ mod tests {
 
     #[test]
     fn old_lookup_does_not_touch_new_disc() {
-        let mut cd = CdState::default();
+        let mut cd = DiscState::default();
         let first = cd.generation;
         cd.new_disc(Some('G'), None);
         cd.set_cover(first, vec![1, 2, 3]);
@@ -87,7 +86,7 @@ mod tests {
 
     #[test]
     fn an_own_cover_wins_until_the_next_disc() {
-        let mut cd = CdState::default();
+        let mut cd = DiscState::default();
         cd.new_disc(Some('G'), None);
         let g = cd.generation;
         cd.set_cover(g, vec![1]);
@@ -101,6 +100,23 @@ mod tests {
         assert_eq!(cd.rip_cover(), None);
         cd.new_disc(Some('G'), None);
         assert_eq!(cd.choice, cover::Choice::Lookup, "the next disc starts without a choice");
+    }
+
+    #[test]
+    fn two_drives_keep_their_own_disc() {
+        let mut all = CdState::default();
+        all.disc('G').new_disc(Some('G'), None);
+        all.disc('H').new_disc(Some('H'), None);
+        let (g, h) = (all.disc('G').generation, all.disc('H').generation);
+        all.disc('G').set_cover(g, vec![1]);
+        all.disc('H').set_cover(h, vec![2]);
+        all.disc('H').choice = cover::Choice::Own(vec![9]);
+        assert_eq!(all.disc('G').rip_cover(), Some(vec![1]), "H's own picture must not reach G");
+        assert_eq!(all.disc('H').rip_cover(), Some(vec![9]));
+        all.disc('G').new_disc(Some('G'), None);
+        assert_eq!(all.disc('G').rip_cover(), None, "a new disc in G forgets G's cover");
+        assert_eq!(all.disc('H').rip_cover(), Some(vec![9]), "and leaves H alone");
+        assert_eq!(all.disc('G').drive, Some('G'));
     }
 
     #[test]
@@ -142,9 +158,22 @@ mod tests {
     }
 }
 
-/// The disc read last, with what the lookups found (kept between commands).
+/// Each drive's disc read last, with what the lookups found (kept between commands).
 #[derive(Default)]
 pub struct CdState {
+    discs: std::collections::HashMap<char, DiscState>,
+}
+
+impl CdState {
+    /// The disc state of drive `d` (empty until a disc was read there).
+    fn disc(&mut self, d: char) -> &mut DiscState {
+        self.discs.entry(d).or_default()
+    }
+}
+
+/// One drive's disc read last, with what the lookups found.
+#[derive(Default)]
+pub struct DiscState {
     /// Counts the discs read (and ejects): a lookup still running for the disc before must not
     /// write its cover or database answer onto the next one.
     generation: u64,
@@ -159,10 +188,10 @@ pub struct CdState {
     choice: cover::Choice,
 }
 
-impl CdState {
+impl DiscState {
     /// A disc was read (or the tray opened): forget the old one and its lookups.
     fn new_disc(&mut self, drive: Option<char>, toc: Option<Toc>) {
-        *self = CdState { generation: self.generation + 1, drive, toc, ..CdState::default() };
+        *self = DiscState { generation: self.generation + 1, drive, toc, ..DiscState::default() };
     }
 
     /// The cover found by a lookup started for disc `generation`.
@@ -239,7 +268,7 @@ pub async fn read_disc(state: State<'_, AppState>, drive: String) -> Result<Disc
     let toc = tauri::async_runtime::spawn_blocking(move || cdrip::Drive::open(d).and_then(|dr| dr.toc())).await.map_err(|e| e.to_string())??;
     cdrip::require_audio(&toc)?;
     let info = disc_info(&toc);
-    state.cd.lock().unwrap_or_else(|e| e.into_inner()).new_disc(Some(d), Some(toc));
+    state.cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).new_disc(Some(d), Some(toc));
     Ok(info)
 }
 
@@ -331,9 +360,11 @@ pub struct CoverView {
 /// Uses the picture at `path` as the cover of the disc read last, in place of the one from
 /// MusicBrainz, until the next disc.
 #[tauri::command]
-pub fn set_own_cover(app: AppHandle, path: String) -> Result<CoverView, String> {
+pub fn set_own_cover(app: AppHandle, drive: String, path: String) -> Result<CoverView, String> {
+    let d = drive_char(&drive)?;
     let state = app.state::<AppState>();
-    let mut cd = state.cd.lock().unwrap_or_else(|e| e.into_inner());
+    let mut all = state.cd.lock().unwrap_or_else(|e| e.into_inner());
+    let cd = all.disc(d);
     if cd.toc.is_none() {
         return Err(t("Read a CD first").into());
     }
@@ -345,8 +376,10 @@ pub fn set_own_cover(app: AppHandle, path: String) -> Result<CoverView, String> 
 
 /// "Remove cover": an own picture gives way to the one from MusicBrainz, that one goes entirely.
 #[tauri::command]
-pub fn remove_cover(app: AppHandle) {
-    app.state::<AppState>().cd.lock().unwrap_or_else(|e| e.into_inner()).choice.remove();
+pub fn remove_cover(app: AppHandle, drive: String) -> Result<(), String> {
+    let d = drive_char(&drive)?;
+    app.state::<AppState>().cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).choice.remove();
+    Ok(())
 }
 
 /// The database's answer as the window shows it: how many rips it knows and the disc's page.
@@ -360,10 +393,12 @@ fn ctdb_event(toc: &Toc, r: &Result<Vec<Entry>, String>) -> LookupEvent {
 /// Asks MusicBrainz (titles, cover) and the CUETools database (whether the disc is known) about
 /// the disc read last; each answer comes as its own event.
 #[tauri::command]
-pub fn lookup_disc(app: AppHandle, musicbrainz: bool, ctdb: bool, on: Channel<LookupEvent>) -> Result<(), String> {
+pub fn lookup_disc(app: AppHandle, drive: String, musicbrainz: bool, ctdb: bool, on: Channel<LookupEvent>) -> Result<(), String> {
+    let d = drive_char(&drive)?;
     let state = app.state::<AppState>();
     let (toc, generation) = {
-        let mut cd = state.cd.lock().unwrap_or_else(|e| e.into_inner());
+        let mut all = state.cd.lock().unwrap_or_else(|e| e.into_inner());
+        let cd = all.disc(d);
         if ctdb {
             cd.ctdb_pending = true;
         }
@@ -377,7 +412,7 @@ pub fn lookup_disc(app: AppHandle, musicbrainz: bool, ctdb: bool, on: Channel<Lo
                 if let Some(cover) = list.first().and_then(|m| cdrip::cover_art(&m.release_id)) {
                     let data_base64 = base64::engine::general_purpose::STANDARD.encode(&cover);
                     let _ = on.send(LookupEvent::Cover { mime: image_mime(&cover).into(), data_base64 });
-                    app.state::<AppState>().cd.lock().unwrap_or_else(|e| e.into_inner()).set_cover(generation, cover);
+                    app.state::<AppState>().cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).set_cover(generation, cover);
                 }
             }
             Err(reason) => {
@@ -389,7 +424,7 @@ pub fn lookup_disc(app: AppHandle, musicbrainz: bool, ctdb: bool, on: Channel<Lo
         std::thread::spawn(move || {
             let r = ctdb::lookup(&toc);
             let event = ctdb_event(&toc, &r);
-            app.state::<AppState>().cd.lock().unwrap_or_else(|e| e.into_inner()).set_ctdb(generation, r);
+            app.state::<AppState>().cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).set_ctdb(generation, r);
             let _ = on.send(event);
         });
     }
@@ -400,11 +435,11 @@ pub fn lookup_disc(app: AppHandle, musicbrainz: bool, ctdb: bool, on: Channel<Lo
 #[tauri::command]
 pub async fn eject(state: State<'_, AppState>, drive: String) -> Result<(), String> {
     let d = drive_char(&drive)?;
-    if state.jobs.busy_with(Kind::Rip) {
+    if state.jobs.rip_busy(d) {
         return Err(t("Wait for the rip to finish or cancel it first").into());
     }
     tauri::async_runtime::spawn_blocking(move || cdrip::Drive::open(d).and_then(|dr| dr.eject())).await.map_err(|e| e.to_string())??;
-    state.cd.lock().unwrap_or_else(|e| e.into_inner()).new_disc(None, None);
+    state.cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).new_disc(Some(d), None);
     Ok(())
 }
 
@@ -435,7 +470,7 @@ fn profile_from(model: String, offset: i32, buffer_kb: Option<u32>, today: &str)
 pub fn measure_drive(app: AppHandle, drive: String, on: Channel<MeasureEvent>) -> Result<(), String> {
     let state = app.state::<AppState>();
     let d = drive_char(&drive)?;
-    let handle = state.jobs.begin(Kind::Rip)?;
+    let handle = state.jobs.begin_rip(d)?;
     std::thread::spawn(move || {
         let progress = {
             let on = on.clone();
@@ -473,8 +508,9 @@ pub fn measure_drive(app: AppHandle, drive: String, on: Channel<MeasureEvent>) -
 /// Opens the CUETools database's page of the disc read last in the browser, so anyone can check
 /// the count; only that page, never an address from the window.
 #[tauri::command]
-pub fn open_ctdb_page(state: State<'_, AppState>) -> Result<(), String> {
-    let toc = state.cd.lock().unwrap_or_else(|e| e.into_inner()).toc.clone().ok_or_else(|| t("Read a CD first").to_string())?;
+pub fn open_ctdb_page(state: State<'_, AppState>, drive: String) -> Result<(), String> {
+    let d = drive_char(&drive)?;
+    let toc = state.cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).toc.clone().ok_or_else(|| t("Read a CD first").to_string())?;
     let url = ctdb::disc_url(&toc);
     psyaudio_core::audio::open_external(url.as_ref())
 }
@@ -511,10 +547,12 @@ fn rip_event(m: RipMsg) -> RipEvent {
 /// Rips the ticked tracks into `rip_folder` with the CD ripper's format and naming; may run while
 /// a conversion runs. Events per row; the window words the statuses.
 #[tauri::command]
-pub fn start_rip(app: AppHandle, settings: Settings, tracks: Vec<RipTrack>, meta: DiscMetaView, on: Channel<RipEvent>) -> Result<(), String> {
+pub fn start_rip(app: AppHandle, drive: String, settings: Settings, tracks: Vec<RipTrack>, meta: DiscMetaView, on: Channel<RipEvent>) -> Result<(), String> {
+    let d = drive_char(&drive)?;
     let state = app.state::<AppState>();
     let (letter, toc, ctdb, cover) = {
-        let cd = state.cd.lock().unwrap_or_else(|e| e.into_inner());
+        let mut all = state.cd.lock().unwrap_or_else(|e| e.into_inner());
+        let cd = all.disc(d);
         let (Some(letter), Some(toc)) = (cd.drive, cd.toc.clone()) else {
             return Err(t("Read a CD first").into());
         };
@@ -563,7 +601,7 @@ pub fn start_rip(app: AppHandle, settings: Settings, tracks: Vec<RipTrack>, meta
     if jobs.is_empty() {
         return Err(t("No tracks selected").into());
     }
-    let handle = state.jobs.begin(Kind::Rip)?;
+    let handle = state.jobs.begin_rip(letter)?;
     let first_audio = audio.first().map(|tr| tr.number).unwrap_or(1);
     let last_audio = audio.last().map(|tr| tr.number).unwrap_or(1);
     let ctx = RipContext { letter, toc: toc.clone(), plan, rs: settings.rip.clone(), ctdb, cover, first_audio, last_audio, meta };
@@ -618,8 +656,9 @@ pub fn preview_rip_name(settings: Settings, meta: DiscMetaView, row: usize, numb
     rip_preview(&settings, meta, row, number, total)
 }
 
-/// Asks the running rip (or offset search) to stop.
+/// Asks the running rip (or offset search) of `drive` to stop.
 #[tauri::command]
-pub fn cancel_rip(state: State<'_, AppState>) {
-    state.jobs.cancel(Kind::Rip);
+pub fn cancel_rip(state: State<'_, AppState>, drive: String) -> Result<(), String> {
+    state.jobs.cancel_rip(drive_char(&drive)?);
+    Ok(())
 }

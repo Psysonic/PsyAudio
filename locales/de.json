@@ -435,6 +435,7 @@
  "No CD drive found": "Kein CD-Laufwerk gefunden",
  "No CD drive found.": "Kein CD-Laufwerk gefunden.",
  "No CD drive was found.": "Es wurde kein CD-Laufwerk gefunden.",
+ "No CD read": "Keine CD gelesen",
  "No audio CD in the drive": "Keine Audio-CD im Laufwerk",
  "No context menu present": "Kein Kontextmenü vorhanden",
  "No drive": "Kein Laufwerk",
@@ -560,6 +561,11 @@
  "Results": "Ergebnisse",
  "Right on both sides": "Rechts auf beide Seiten",
  "Right-click": "Rechtsklick",
+ "Rip all {0} drives": {
+  "one": "1 Laufwerk rippen",
+  "other": "Alle {0} Laufwerke rippen"
+ },
+ "Rip finished": "Rip fertig",
  "Rip track {0}": "Titel {0} rippen",
  "Rip {0} tracks": {
   "one": "1 Titel rippen",
@@ -567,6 +573,10 @@
  },
  "Ripped (burst)": "Gerippt (Burst)",
  "Ripping CD": "CD rippen",
+ "Ripping {0} CDs": {
+  "one": "CD rippen",
+  "other": "{0} CDs rippen"
+ },
  "Rips": "Rips",
  "Run external program": "Externes Programm ausführen",
  "Runs a command after each finished file, such as a script for post-processing.": "Startet nach jeder fertigen Datei einen Befehl, etwa ein Skript zum Nachbearbeiten.",
@@ -701,6 +711,7 @@
  "Turns stereo into mono or mono into stereo.": "Macht aus Stereo Mono oder aus Mono Stereo.",
  "Uncompressed (Apple)": "Unkomprimiert (Apple)",
  "Uncompressed (PCM)": "Unkomprimiert (PCM)",
+ "Unknown album": "Unbekanntes Album",
  "Untick a file to skip it.": "Häkchen entfernen, um eine Datei zu überspringen.",
  "Update now": "Jetzt aktualisieren",
  "Update tags": "Tags aktualisieren",

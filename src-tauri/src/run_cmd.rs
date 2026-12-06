@@ -203,7 +203,7 @@ pub async fn start_conversion(
         plan.overwrite = false;
         plan.overwrite_list = overwrite_list.into_iter().map(PathBuf::from).collect();
     }
-    let handle = state.jobs.begin(Kind::Conversion)?;
+    let handle = state.jobs.begin_conversion()?;
     let jobs = jobs(items);
     let info = run_info(&plan, jobs.len());
     let n = jobs.len();

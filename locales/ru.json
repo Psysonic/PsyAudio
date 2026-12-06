@@ -445,6 +445,7 @@
  "No CD drive found": "CD-привод не найден",
  "No CD drive found.": "CD-привод не найден.",
  "No CD drive was found.": "CD-привод не был найден.",
+ "No CD read": "CD не прочитан",
  "No audio CD in the drive": "В приводе нет аудио-CD",
  "No context menu present": "Контекстного меню нет",
  "No drive": "Нет привода",
@@ -570,6 +571,12 @@
  "Results": "Результаты",
  "Right on both sides": "Правый на обе стороны",
  "Right-click": "Правый клик",
+ "Rip all {0} drives": {
+  "one": "Рип с {0} привода",
+  "few": "Рип со всех {0} приводов",
+  "many": "Рип со всех {0} приводов"
+ },
+ "Rip finished": "Рип завершён",
  "Rip track {0}": "Рипнуть трек {0}",
  "Rip {0} tracks": {
   "one": "Рипнуть {0} трек",
@@ -578,6 +585,11 @@
  },
  "Ripped (burst)": "Рипнут (burst)",
  "Ripping CD": "Рип CD",
+ "Ripping {0} CDs": {
+  "one": "Рип {0} CD",
+  "few": "Рип {0} CD",
+  "many": "Рип {0} CD"
+ },
  "Rips": "Рипы",
  "Run external program": "Запустить внешнюю программу",
  "Runs a command after each finished file, such as a script for post-processing.": "Запускает команду после каждого готового файла, например скрипт постобработки.",
@@ -713,6 +725,7 @@
  "Turns stereo into mono or mono into stereo.": "Делает из стерео моно или из моно стерео.",
  "Uncompressed (Apple)": "Без сжатия (Apple)",
  "Uncompressed (PCM)": "Без сжатия (PCM)",
+ "Unknown album": "Неизвестный альбом",
  "Untick a file to skip it.": "Снимите отметку с файла, чтобы пропустить его.",
  "Update now": "Обновить сейчас",
  "Update tags": "Обновить теги",

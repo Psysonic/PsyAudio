@@ -28,7 +28,13 @@ beforeEach(() => {
   vi.mocked(install).mockClear();
   useUpdate.setState(initialUpdate());
   useRun.setState({ run: null });
-  useCd.setState({ rip: null });
+  // one drive, shown: a rip runs on it
+  useCd.setState({
+    rip: null,
+    drives: [{ id: "G", name: "G:", model: "Drive X" }],
+    drive: "G",
+    parked: {},
+  });
   useSettings.getState().load({
     update: { auto_check: true, last_check: "", skipped: "" },
     ui: { boxes_open: {} },

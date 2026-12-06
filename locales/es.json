@@ -435,6 +435,7 @@
  "No CD drive found": "No se encontró ninguna unidad de CD",
  "No CD drive found.": "No se encontró ninguna unidad de CD.",
  "No CD drive was found.": "No se ha encontrado ninguna unidad de CD.",
+ "No CD read": "Ningún CD leído",
  "No audio CD in the drive": "No hay un CD de audio en la unidad",
  "No context menu present": "No hay menú contextual",
  "No drive": "Sin unidad",
@@ -560,6 +561,11 @@
  "Results": "Resultados",
  "Right on both sides": "Derecho en ambos lados",
  "Right-click": "Clic derecho",
+ "Rip all {0} drives": {
+  "one": "Ripear 1 unidad",
+  "other": "Ripear las {0} unidades"
+ },
+ "Rip finished": "Ripeo terminado",
  "Rip track {0}": "Extraer pista {0}",
  "Rip {0} tracks": {
   "one": "Extraer {0} pista",
@@ -567,6 +573,10 @@
  },
  "Ripped (burst)": "Extraído (ráfaga)",
  "Ripping CD": "Extrayendo CD",
+ "Ripping {0} CDs": {
+  "one": "Ripeando CD",
+  "other": "Ripeando {0} CD"
+ },
  "Rips": "Extracciones",
  "Run external program": "Ejecutar programa externo",
  "Runs a command after each finished file, such as a script for post-processing.": "Ejecuta un comando tras cada archivo terminado, como un script de posprocesado.",
@@ -701,6 +711,7 @@
  "Turns stereo into mono or mono into stereo.": "Convierte estéreo en mono o mono en estéreo.",
  "Uncompressed (Apple)": "Sin comprimir (Apple)",
  "Uncompressed (PCM)": "Sin comprimir (PCM)",
+ "Unknown album": "Álbum desconocido",
  "Untick a file to skip it.": "Desmarca un archivo para omitirlo.",
  "Update now": "Actualizar ahora",
  "Update tags": "Actualizar etiquetas",

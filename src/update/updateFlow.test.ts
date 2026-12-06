@@ -9,7 +9,7 @@ vi.mock("../ipc/update", () => ({
 
 import type { Settings } from "../ipc/bindings/Settings";
 import { findUpdate, install, type Offer } from "../ipc/update";
-import { useCd } from "../store/cd";
+import { emptyDisc, useCd } from "../store/cd";
 import { useRun } from "../store/run";
 import { useSettings } from "../store/settings";
 import { initialUpdate, useUpdate } from "../store/update";
@@ -41,7 +41,13 @@ beforeEach(() => {
   vi.mocked(install).mockReset();
   useUpdate.setState(initialUpdate());
   useRun.setState({ run: null });
-  useCd.setState({ rip: null });
+  // one drive, shown: a rip runs on it
+  useCd.setState({
+    rip: null,
+    drives: [{ id: "G", name: "G:", model: "Drive X" }],
+    drive: "G",
+    parked: {},
+  });
   load();
 });
 
@@ -153,6 +159,22 @@ describe("during a rip", () => {
     afterWork();
     expect(useUpdate.getState().queued).toBe(false);
     expect(install).toHaveBeenCalledTimes(1);
+  });
+
+  it("a rip on a drive that is not shown counts as well", () => {
+    const G = { id: "G", name: "G:", model: "Drive X" };
+    const H = { id: "H", name: "H:", model: "Drive Y" };
+    useCd.setState({
+      ...emptyDisc(),
+      drives: [G, H],
+      drive: "G",
+      parked: {
+        H: { ...emptyDisc(), rip: { running: true, startedAt: 0, summary: null, log: [] } },
+      },
+    });
+    expect(workRunning()).toBe(true);
+    useCd.setState({ parked: {} });
+    expect(workRunning()).toBe(false);
   });
 });
 

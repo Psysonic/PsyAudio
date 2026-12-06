@@ -1,6 +1,6 @@
 import type { UpdateSettings } from "../ipc/bindings/UpdateSettings";
 import { findUpdate, install, restart } from "../ipc/update";
-import { useCd } from "../store/cd";
+import { runningRips, useCd } from "../store/cd";
 import { useRun } from "../store/run";
 import { useSettings } from "../store/settings";
 import { useUpdate } from "../store/update";
@@ -31,10 +31,10 @@ export function noteLines(notes: string, max = 8): string[] {
     .slice(0, max);
 }
 
-/** A rip or a conversion is running: nothing is installed until it is over. */
+/** A rip (on any drive) or a conversion is running: nothing is installed until it is over. */
 export function workRunning(): boolean {
   const run = useRun.getState().run;
-  return (run !== null && run.elapsed === null) || (useCd.getState().rip?.running ?? false);
+  return (run !== null && run.elapsed === null) || runningRips(useCd.getState()).length > 0;
 }
 
 async function look(): Promise<boolean> {

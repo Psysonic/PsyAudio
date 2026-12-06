@@ -73,7 +73,11 @@ export function DriveRow({
               0: String(Math.round(offset.fraction * 100)),
             })}
           </span>
-          <button type="button" className="btn" onClick={() => void cancelRip()}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void cancelRip(offset.drive ?? drive.id)}
+          >
             {t("Cancel")}
           </button>
         </div>

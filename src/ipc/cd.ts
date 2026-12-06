@@ -98,18 +98,19 @@ export function readDisc(drive: string): Promise<DiscInfo> {
 }
 
 export function lookupDisc(
+  drive: string,
   musicbrainz: boolean,
   ctdb: boolean,
   onEvent: (e: LookupEvent) => void,
 ): Promise<void> {
   const on = new Channel<LookupEvent>();
   on.onmessage = onEvent;
-  return invoke<void>("lookup_disc", { musicbrainz, ctdb, on });
+  return invoke<void>("lookup_disc", { drive, musicbrainz, ctdb, on });
 }
 
-/** Opens the CUETools database's page of the disc read last in the browser. */
-export function openCtdbPage(): Promise<void> {
-  return invoke<void>("open_ctdb_page");
+/** Opens the CUETools database's page of the disc in `drive` in the browser. */
+export function openCtdbPage(drive: string): Promise<void> {
+  return invoke<void>("open_ctdb_page", { drive });
 }
 
 /** A picture as the backend hands it over. */
@@ -119,13 +120,13 @@ export interface CoverView {
 }
 
 /** Uses the picture at `path` as the disc's cover instead of the one from MusicBrainz. */
-export function setOwnCover(path: string): Promise<CoverView> {
-  return invoke<CoverView>("set_own_cover", { path });
+export function setOwnCover(drive: string, path: string): Promise<CoverView> {
+  return invoke<CoverView>("set_own_cover", { drive, path });
 }
 
 /** "Remove cover": an own picture gives way to MusicBrainz' one, that one goes entirely. */
-export function removeCover(): Promise<void> {
-  return invoke<void>("remove_cover");
+export function removeCover(drive: string): Promise<void> {
+  return invoke<void>("remove_cover", { drive });
 }
 
 export function ejectDisc(drive: string): Promise<void> {
@@ -140,6 +141,7 @@ export function measureDrive(drive: string, onEvent: (e: MeasureEvent) => void):
 }
 
 export function startRip(
+  drive: string,
   settings: Settings,
   tracks: RipTrack[],
   meta: DiscMetaView,
@@ -147,11 +149,11 @@ export function startRip(
 ): Promise<void> {
   const on = new Channel<RipEvent>();
   on.onmessage = onEvent;
-  return invoke<void>("start_rip", { settings, tracks, meta, on });
+  return invoke<void>("start_rip", { drive, settings, tracks, meta, on });
 }
 
-export function cancelRip(): Promise<void> {
-  return invoke<void>("cancel_rip");
+export function cancelRip(drive: string): Promise<void> {
+  return invoke<void>("cancel_rip", { drive });
 }
 
 export function previewRipName(
