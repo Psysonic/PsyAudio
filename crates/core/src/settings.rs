@@ -251,7 +251,7 @@ pub struct Settings {
     pub update: UpdateSettings,
 }
 
-/// Looking for new versions: at the start, at most once a day.
+/// Looking for new versions (at the start, at most once a day) and showing what is new after one.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -262,11 +262,15 @@ pub struct UpdateSettings {
     pub last_check: String,
     /// A version "Skip this version" was clicked for: never offered again.
     pub skipped: String,
+    /// After an update, the sidebar points to what is new in this version.
+    pub show_news: bool,
+    /// The version whose news were opened or dismissed ("" for none yet).
+    pub news_seen: String,
 }
 
 impl Default for UpdateSettings {
     fn default() -> Self {
-        UpdateSettings { auto_check: true, last_check: String::new(), skipped: String::new() }
+        UpdateSettings { auto_check: true, last_check: String::new(), skipped: String::new(), show_news: true, news_seen: String::new() }
     }
 }
 
@@ -509,6 +513,16 @@ mod tests {
         let off = Settings::from_json(r#"{"update":{"auto_check":false,"skipped":"1.1.0"}}"#);
         assert!(!off.update.auto_check);
         assert_eq!(off.update.skipped, "1.1.0");
+    }
+
+    #[test]
+    fn settings_from_before_whats_new_show_it_after_an_update() {
+        let st = Settings::from_json(r#"{"update":{"auto_check":true,"last_check":"2026-12-06"}}"#);
+        assert!(st.update.show_news, "what is new is shown unless switched off");
+        assert!(st.update.news_seen.is_empty(), "1.0 has seen no version's news yet");
+        let off = Settings::from_json(r#"{"update":{"show_news":false,"news_seen":"1.1.0"}}"#);
+        assert!(!off.update.show_news);
+        assert_eq!(off.update.news_seen, "1.1.0");
     }
 
     #[test]

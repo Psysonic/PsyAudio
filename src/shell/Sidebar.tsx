@@ -15,6 +15,7 @@ import wordmarkUrl from "../assets/wordmark.svg";
 import { useSettings } from "../store/settings";
 import { type Page, useUi } from "../store/ui";
 import { useUpdate } from "../store/update";
+import { NewsHint } from "../whatsnew/NewsHint";
 
 interface Job {
   label: string;
@@ -85,6 +86,7 @@ export function Sidebar({ counts = {}, ffmpeg, jobs = [] }: Props) {
       <p className="grp">{t("System")}</p>
       {item("settings", <SlidersHorizontal size={17} />, t("Settings"))}
       {item("setup", <Wand2 size={17} />, t("Setup"))}
+      <NewsHint collapsed={collapsed} />
       <div className="side-foot">
         {ffmpeg !== undefined && (
           <span className={ffmpeg ? "status ok" : "status warn"}>

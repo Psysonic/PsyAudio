@@ -16,21 +16,6 @@ export function dueAtStart(u: UpdateSettings, now: Date): boolean {
   return u.auto_check && u.last_check !== today(now);
 }
 
-/** The release notes as short lines: the list items of the changelog section, without links. */
-export function noteLines(notes: string, max = 8): string[] {
-  return notes
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => /^[-*] /.test(l))
-    .map((l) =>
-      l
-        .slice(2)
-        .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-        .replace(/[*_`]/g, ""),
-    )
-    .slice(0, max);
-}
-
 /** A rip (on any drive) or a conversion is running: nothing is installed until it is over. */
 export function workRunning(): boolean {
   const run = useRun.getState().run;

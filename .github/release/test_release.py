@@ -19,6 +19,7 @@ bump_version = _load("bump_version")
 release_notes = _load("release_notes")
 check_changelog = _load("check_changelog")
 updater_manifest = _load("updater_manifest")
+whats_new = _load("whats_new")
 
 MAIN = """# Changelog
 
@@ -183,13 +184,57 @@ class UpdaterManifestTests(unittest.TestCase):
         self.assertIn("Check: StartedByUpdater", iss)
         self.assertIn("'/UPDATE'", iss)
         # same folder as the NSIS install of 1.0, which is removed first and waited for
-        self.assertIn("DefaultDirName={localappdata}\{#AppName}", iss)
+        self.assertIn(r"DefaultDirName={localappdata}\{#AppName}", iss)
         self.assertIn("'/S _?=' + Dir", iss)
+
+    def test_the_dialog_shows_the_whats_new_section(self):
+        news = "# What's New\n\n## [1.1.0]\n\n## Highlights\n\n### Drives\n\n- Several at once\n\n## [1.0.9]\n\n- old\n"
+        text = updater_manifest.release_text(news, MAIN, "1.1.0")
+        self.assertEqual(text, "## Highlights\n\n### Drives\n\n- Several at once")
+        # a release from before WHATS_NEW.md: its changelog section
+        self.assertEqual(updater_manifest.release_text("", MAIN, "1.2.0"), "### Added\n\n- new")
 
     def test_a_package_without_signature_is_left_out(self):
         m = updater_manifest.manifest("1.1.0", "", "", "v1.1.0", {"PsyAudio-Setup-1.1.0.exe": "s", "psyaudio_1.1.0_amd64.deb": " "})
         self.assertEqual(sorted(m["platforms"]), ["windows-x86_64"])
 
 
+class WhatsNewTests(unittest.TestCase):
+    NEWS = "# What's New\n\nPreamble.\n\n## [1.1.0]\n\n## Highlights\n\n- Drives\n\n## [1.0.9]\n\n- old\n"
+
+    def test_a_release_needs_its_section(self):
+        self.assertEqual(whats_new.check(self.NEWS, "1.1.0"), "## Highlights\n\n- Drives")
+        # a release candidate reads its release's section
+        self.assertEqual(whats_new.check(self.NEWS, "1.1.0-rc.2"), "## Highlights\n\n- Drives")
+        with self.assertRaises(ValueError):
+            whats_new.check(self.NEWS, "1.2.0")
+        with self.assertRaises(ValueError):
+            whats_new.check("## [1.2.0]\n\n## [1.1.0]\n- a\n", "1.2.0")
+
+    def test_the_release_asset_is_the_section(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            news = pathlib.Path(tmp) / "WHATS_NEW.md"
+            news.write_text(self.NEWS, encoding="utf-8")
+            out = pathlib.Path(tmp) / "whats-new.md"
+            old = whats_new.WHATS_NEW
+            whats_new.WHATS_NEW = news
+            try:
+                self.assertEqual(whats_new.main(["whats_new.py", "1.1.0-rc.1", str(out)]), 0)
+                self.assertEqual(out.read_text(encoding="utf-8"), "## Highlights\n\n- Drives\n")
+                # no section: no file, and the release stops
+                missing = pathlib.Path(tmp) / "none.md"
+                self.assertEqual(whats_new.main(["whats_new.py", "1.2.0", str(missing)]), 1)
+                self.assertFalse(missing.exists())
+            finally:
+                whats_new.WHATS_NEW = old
+
+    def test_the_file_in_the_repository_reads(self):
+        text = (HERE.parents[1] / "WHATS_NEW.md").read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("# What's New"))
+
+
 if __name__ == "__main__":
     unittest.main()
+

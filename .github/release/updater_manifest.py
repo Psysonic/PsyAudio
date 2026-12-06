@@ -6,8 +6,8 @@ The Windows installer that ships is code-signed on a PC and replaces the CI buil
 so its updater signature has to be made over that very file: this script downloads it, refuses
 an installer without an Authenticode signature (that is the unsigned CI build), signs it with the
 updater key (`tauri signer sign`) and uploads the .sig. The other systems' .sig files come from
-the CI build. Then it writes latest.json (version, the CHANGELOG section as notes, one entry per
-package) and uploads it; the apps read it at .../releases/latest/download/latest.json.
+the CI build. Then it writes latest.json (version, the WHATS_NEW.md section as notes, which the update
+dialog shows; one entry per package) and uploads it; the apps read it at .../releases/latest/download/latest.json.
 
 Needs gh, npx (npm ci first), GH_TOKEN, TAURI_SIGNING_PRIVATE_KEY and
 TAURI_SIGNING_PRIVATE_KEY_PASSWORD. Safe to run again: every upload replaces the file.
@@ -67,6 +67,17 @@ def packages(version: str) -> dict[str, list[str]]:
     }
 
 
+def _read(path: pathlib.Path) -> str:
+    return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+def release_text(whats_new: str, changelog: str, version: str) -> str:
+    """What the update dialog shows: the plain-words section of WHATS_NEW.md, which every
+    release has (whats_new.py); the CHANGELOG.md section only for a release from before it."""
+    rn = _release_notes()
+    return rn.section(whats_new, version) or rn.section(changelog, version)
+
+
 def manifest(version: str, notes: str, pub_date: str, tag: str, signatures: dict[str, str]) -> dict:
     """latest.json: an entry for every package whose signature is there (an entry without one
     would make the updater reject the whole file)."""
@@ -118,7 +129,7 @@ def main(argv: list[str]) -> int:
             signatures[name] = sig.read_text(encoding="utf-8")
         else:
             print(f"::warning::{name}.sig is missing: that package gets no in-app update")
-    notes = _release_notes().section((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), version)
+    notes = release_text(_read(ROOT / "WHATS_NEW.md"), _read(ROOT / "CHANGELOG.md"), version)
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     out = work / "latest.json"
     out.write_text(json.dumps(manifest(version, notes, now, tag, signatures), indent=2) + "\n", encoding="utf-8")

@@ -51,6 +51,8 @@
     "allow-measure-drive",
     "allow-open-ctdb-page",
     "allow-open-ffmpeg-download",
+    "allow-open-release-page",
+    "allow-whats-new-highlights",
     "allow-start-rip",
     "allow-cancel-rip",
     "allow-preview-rip-name",

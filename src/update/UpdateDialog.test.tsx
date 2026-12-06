@@ -6,10 +6,11 @@ vi.mock("../ipc/update", () => ({
   findUpdate: vi.fn(),
   install: vi.fn(() => new Promise(() => {})),
   restart: vi.fn(() => Promise.resolve()),
+  openReleasePage: vi.fn(() => Promise.resolve()),
 }));
 
 import type { Settings } from "../ipc/bindings/Settings";
-import { findUpdate, install, type Offer } from "../ipc/update";
+import { findUpdate, install, type Offer, openReleasePage } from "../ipc/update";
 import { useCd } from "../store/cd";
 import { useRun } from "../store/run";
 import { useSettings } from "../store/settings";
@@ -20,7 +21,8 @@ import { lastCheckText, UpdatesBox } from "./UpdatesBox";
 const offer = {
   version: "1.1.0",
   current: "1.0.7",
-  notes: "### Added\n\n- Rip with several drives at once\n- Own cover",
+  notes:
+    "## Highlights\n\n### Several drives\n\n- Rip with several drives at once\n- Own **cover**",
   update: {},
 } as unknown as Offer;
 
@@ -36,7 +38,7 @@ beforeEach(() => {
     parked: {},
   });
   useSettings.getState().load({
-    update: { auto_check: true, last_check: "", skipped: "" },
+    update: { auto_check: true, last_check: "", skipped: "", show_news: true, news_seen: "" },
     ui: { boxes_open: {} },
   } as unknown as Settings);
 });
@@ -53,6 +55,11 @@ describe("update dialog", () => {
     expect(screen.getByRole("dialog", { name: "New version available" })).toBeInTheDocument();
     expect(screen.getByText("PsyAudio 1.1.0 · you have 1.0.7")).toBeInTheDocument();
     expect(screen.getByText("Rip with several drives at once")).toBeInTheDocument();
+    // the highlights of WHATS_NEW.md, as headings and lists
+    expect(screen.getByRole("heading", { name: "Several drives" })).toBeInTheDocument();
+    expect(screen.getByText("cover").tagName).toBe("STRONG");
+    fireEvent.click(screen.getByRole("button", { name: "Full changelog on GitHub" }));
+    expect(openReleasePage).toHaveBeenCalledWith("1.1.0");
     expect(screen.getByRole("button", { name: "Skip this version" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Later" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Update now" }));

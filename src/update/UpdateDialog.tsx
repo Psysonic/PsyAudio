@@ -1,18 +1,14 @@
+import { ExternalLink } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { useCd } from "../store/cd";
+import { openReleasePage } from "../ipc/update";
+import { runningRips, useCd } from "../store/cd";
 import { useRun } from "../store/run";
 import { useUpdate } from "../store/update";
 import { Disclosure } from "../ui/controls";
-import {
-  afterWork,
-  installNow,
-  installWhenFree,
-  later,
-  noteLines,
-  restartNow,
-  skip,
-} from "./updateFlow";
+import { Markdown } from "../whatsnew/Markdown";
+import "../whatsnew/whatsnew.css";
+import { afterWork, installNow, installWhenFree, later, restartNow, skip } from "./updateFlow";
 import "./update.css";
 
 /** On Windows the installer closes PsyAudio and starts it again by itself. */
@@ -31,7 +27,7 @@ export function UpdateDialog() {
   const error = useUpdate((s) => s.error);
   const queued = useUpdate((s) => s.queued);
   const converting = useRun((s) => s.run !== null && s.run.elapsed === null);
-  const ripping = useCd((s) => s.rip?.running ?? false);
+  const ripping = useCd((s) => runningRips(s).length > 0);
   const busy = converting || ripping;
 
   // a rip or conversion just ended: an update waiting for it starts now
@@ -40,7 +36,6 @@ export function UpdateDialog() {
   }, [busy]);
 
   if (!open || !offer) return null;
-  const lines = noteLines(offer.notes);
   const working = phase === "downloading" || phase === "checking";
   const step = (n: number, title: string, share: number, text: string) => (
     <div className="update-step">
@@ -65,15 +60,21 @@ export function UpdateDialog() {
   if (phase === "idle") {
     body = (
       <>
-        {lines.length > 0 && (
+        {offer.notes.trim() && (
           <Disclosure title={t("What's new")} defaultOpen>
-            <ul className="update-notes">
-              {lines.map((l) => (
-                <li key={l}>{l}</li>
-              ))}
-            </ul>
+            <div className="update-notes">
+              <Markdown md={offer.notes} />
+            </div>
           </Disclosure>
         )}
+        <button
+          type="button"
+          className="btn link"
+          onClick={() => void openReleasePage(offer.version)}
+        >
+          <ExternalLink size={14} aria-hidden="true" />
+          {t("Full changelog on GitHub")}
+        </button>
         {busy && (
           <p className="dialog-text muted" role="status">
             {queued

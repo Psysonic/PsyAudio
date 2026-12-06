@@ -11,6 +11,7 @@ mod linux_webkit;
 #[cfg(target_os = "macos")]
 mod mac_menu;
 mod naming_cmd;
+mod release_cmd;
 mod run_cmd;
 mod settings_cmd;
 mod state;
@@ -151,6 +152,8 @@ pub fn run() {
             cd_cmd::measure_drive,
             cd_cmd::open_ctdb_page,
             tools_cmd::open_ffmpeg_download,
+            release_cmd::open_release_page,
+            release_cmd::whats_new_highlights,
             cd_cmd::start_rip,
             cd_cmd::cancel_rip,
             cd_cmd::preview_rip_name,

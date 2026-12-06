@@ -22,6 +22,7 @@ pub mod scsi;
 pub mod settings;
 pub mod tags;
 pub mod timefmt;
+pub mod whats_new;
 
 /// How PsyAudio introduces itself to MusicBrainz, the Cover Art Archive and CTDB: name, the
 /// real version and a contact address, as the MusicBrainz API rules ask of every application.

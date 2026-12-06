@@ -14,10 +14,26 @@
 .update-head small {
   color: var(--text-muted);
 }
+/* the highlights of the new version (WHATS_NEW.md), scrolling when long */
 .update-notes {
-  margin: 0;
-  padding-left: 18px;
-  line-height: 1.6;
+  max-height: 240px;
+  overflow: auto;
+  font-size: 13px;
+}
+.update-notes .md h2 {
+  font-size: 15px;
+  margin-top: 12px;
+}
+.update-notes .md h3 {
+  font-size: 13.5px;
+}
+.btn.link {
+  align-self: flex-start;
+  height: 28px;
+  padding: 0 4px;
+  border-color: transparent;
+  background: none;
+  color: var(--accent);
 }
 .update-gap {
   flex: 1;
