@@ -20,6 +20,7 @@ import { useUi } from "../../store/ui";
 import { CollapsibleBox } from "../../ui/CollapsibleBox";
 import { Check, Hint, Segmented, Select } from "../../ui/controls";
 import { SliderField } from "../../ui/SliderField";
+import { UpdatesBox } from "../../update/UpdatesBox";
 import { DrivesBox } from "./DrivesBox";
 import { FfmpegInstallHint } from "./FfmpegInstallHint";
 import "./settings.css";
@@ -464,6 +465,7 @@ export function SettingsPage() {
             <div className="settings-col">
               <DrivesBox />
               <LookBox />
+              <UpdatesBox />
               <IntegrationBox info={info} />
               <ResetBox />
             </div>

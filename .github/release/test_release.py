@@ -18,6 +18,7 @@ def _load(name: str):
 bump_version = _load("bump_version")
 release_notes = _load("release_notes")
 check_changelog = _load("check_changelog")
+updater_manifest = _load("updater_manifest")
 
 MAIN = """# Changelog
 
@@ -129,6 +130,65 @@ class CheckChangelogTests(unittest.TestCase):
 
     def test_missing_unreleased_has_no_entries(self):
         self.assertEqual(check_changelog.unreleased_entries("# Changelog\n"), set())
+
+
+def _pe(magic: int, cert: tuple[int, int]) -> bytes:
+    """A minimal Windows program header with the given optional-header kind and certificate table."""
+    import struct
+
+    buf = bytearray(512)
+    buf[:2] = b"MZ"
+    struct.pack_into("<I", buf, 0x3C, 0x80)
+    buf[0x80:0x84] = b"PE\0\0"
+    opt = 0x80 + 24
+    struct.pack_into("<H", buf, opt, magic)
+    entry = opt + (96 if magic == 0x10B else 112) + 4 * 8
+    struct.pack_into("<II", buf, entry, *cert)
+    return bytes(buf)
+
+
+class UpdaterManifestTests(unittest.TestCase):
+    def test_a_signed_installer_is_told_from_the_ci_build(self):
+        self.assertEqual(updater_manifest.authenticode_size(_pe(0x20B, (0x100, 0x2A0))), 0x2A0)
+        self.assertEqual(updater_manifest.authenticode_size(_pe(0x10B, (0x100, 0x40))), 0x40)
+        self.assertEqual(updater_manifest.authenticode_size(_pe(0x20B, (0, 0))), 0)
+        with self.assertRaises(ValueError):
+            updater_manifest.authenticode_size(b"not a program" * 10)
+
+    def test_every_signed_package_gets_its_targets(self):
+        sigs = {
+            "PsyAudio-Setup-1.1.0.exe": "sig-win\n",
+            "PsyAudio-1.1.0-macOS.app.tar.gz": "sig-mac",
+            "PsyAudio-1.1.0-x86_64.AppImage": "sig-appimage",
+            "psyaudio_1.1.0_amd64.deb": "sig-deb",
+            "psyaudio-1.1.0-1.x86_64.rpm": "sig-rpm",
+        }
+        m = updater_manifest.manifest("1.1.0", "- New", "2026-12-06T12:00:00Z", "v1.1.0", sigs)
+        self.assertEqual(m["version"], "1.1.0")
+        self.assertEqual(m["notes"], "- New")
+        p = m["platforms"]
+        self.assertEqual(p["windows-x86_64"]["signature"], "sig-win")
+        self.assertTrue(p["windows-x86_64"]["url"].endswith("/releases/download/v1.1.0/PsyAudio-Setup-1.1.0.exe"))
+        self.assertEqual(p["darwin-aarch64"], p["darwin-x86_64"])
+        self.assertEqual(p["linux-x86_64-deb"]["signature"], "sig-deb")
+        self.assertEqual(p["linux-x86_64-rpm"]["signature"], "sig-rpm")
+        self.assertEqual(p["linux-x86_64"], p["linux-x86_64-appimage"])
+
+    def test_the_inno_setup_fits_the_updater(self):
+        iss = (HERE.parents[1] / "packaging" / "psyaudio.iss").read_text(encoding="utf-8")
+        # the file name latest.json points to
+        self.assertIn("OutputBaseFilename=PsyAudio-Setup-{#AppVersion}", iss)
+        self.assertIn("PsyAudio-Setup-1.1.0.exe", updater_manifest.packages("1.1.0"))
+        # the updater adds /UPDATE: the setup starts PsyAudio again only then
+        self.assertIn("Check: StartedByUpdater", iss)
+        self.assertIn("'/UPDATE'", iss)
+        # same folder as the NSIS install of 1.0, which is removed first and waited for
+        self.assertIn("DefaultDirName={localappdata}\{#AppName}", iss)
+        self.assertIn("'/S _?=' + Dir", iss)
+
+    def test_a_package_without_signature_is_left_out(self):
+        m = updater_manifest.manifest("1.1.0", "", "", "v1.1.0", {"PsyAudio-Setup-1.1.0.exe": "s", "psyaudio_1.1.0_amd64.deb": " "})
+        self.assertEqual(sorted(m["platforms"]), ["windows-x86_64"])
 
 
 if __name__ == "__main__":

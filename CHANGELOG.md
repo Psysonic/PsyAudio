@@ -8,6 +8,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 - The README links all four other Psy Suite apps and shows the wordmark as its heading, like the other apps.
 - New app icon.
+- The Windows installer is made with Inno Setup, like Psysonic's: it installs for the current user without administrator rights and replaces an installed PsyAudio 1.0 in place; settings and the Explorer menu stay.
 - New wordmark in the sidebar and the README, in the accent gradient.
 - A NOTICE.md asks forks and redistributions to keep the copyright and credit the original project (GPLv3 section 7(b)); the README points to it.
 - PsyAudio introduces itself to MusicBrainz, the Cover Art Archive and the CUETools database with its real version and the project address, as MusicBrainz asks of every application.
@@ -16,6 +17,7 @@ Every version has its own section. The section of a version becomes the text of 
 ### Added
 
 - Choose the cover in the CD ripper: click the cover tile (or press Enter on it) to pick a JPEG or PNG, or drop a picture on the CD page; the × removes it. Your own picture wins over the one from MusicBrainz and goes into every file and, if wanted, into the album folder as folder.jpg or cover.jpg (a PNG keeps .png). Discs without a match get a cover this way too (reported by Lincoln on Discord).
+- Updates from inside the app: at the start PsyAudio looks for a new version at most once a day and offers it with what is new. "Update now" downloads it, checks its signature, installs it and restarts PsyAudio; "Skip this version" and "Later" leave it for now. A running rip or conversion is never interrupted: the update waits for its end. Settings › Updates switches the daily look off and looks on request.
 
 ### Fixed
 

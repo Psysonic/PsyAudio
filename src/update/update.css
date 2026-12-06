@@ -1,0 +1,71 @@
+/* "New version available" (built on the overlay and picker of ui.css) */
+.update-dialog {
+  width: min(460px, 100%);
+}
+.update-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.update-head h2 {
+  margin: 0;
+  font: 600 17px var(--font-display);
+}
+.update-head small {
+  color: var(--text-muted);
+}
+.update-notes {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.6;
+}
+.update-gap {
+  flex: 1;
+}
+.update-step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.update-step small {
+  color: var(--text-muted);
+}
+.update-step b {
+  font: 600 15px var(--font-display);
+}
+.update-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--border);
+}
+.update-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .update-bar > i {
+    transition: width 0.2s;
+  }
+}
+/* a waiting update next to the version in the sidebar */
+.update-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+/* settings: the last look and its button */
+.update-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.update-row > span {
+  flex: 1 1 240px;
+  color: var(--text-muted);
+}

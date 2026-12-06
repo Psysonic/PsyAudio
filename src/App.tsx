@@ -27,6 +27,8 @@ import "./shell/shell.css";
 import { useSettings } from "./store/settings";
 import { type Page, useUi } from "./store/ui";
 import { applyTheme } from "./theme";
+import { UpdateDialog } from "./update/UpdateDialog";
+import { checkAtStart } from "./update/updateFlow";
 
 /** `--demo=<page>` names (German, as on the command line) to pages. */
 const DEMO_PAGES: Record<string, Page> = {
@@ -106,6 +108,8 @@ export function App() {
         const first = demoPage ? null : firstPage(settings.setup_done);
         if (first) useUi.getState().setPage(first);
         if (warning) useUi.getState().notify(warning);
+        // a new version: looked for a few seconds after the start, never in the sample mode
+        if (!demoPage) setTimeout(() => void checkAtStart(), 4000);
       })
       .catch((e: unknown) => useUi.getState().notify(String(e)))
       .finally(() => {
@@ -154,6 +158,7 @@ export function App() {
       <main>{pages[page]}</main>
       <OverwriteQuestion />
       <CloseDialog />
+      <UpdateDialog />
       <Toast />
     </div>
   );

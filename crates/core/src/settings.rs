@@ -248,6 +248,26 @@ pub struct Settings {
     /// What the window looked like (open columns, tiles, boxes); pages are "convert", "batch",
     /// "cd" and "settings".
     pub ui: UiState,
+    pub update: UpdateSettings,
+}
+
+/// Looking for new versions: at the start, at most once a day.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct UpdateSettings {
+    /// Look at the start (at most once a day).
+    pub auto_check: bool,
+    /// The day of the last look, "YYYY-MM-DD" ("" for never).
+    pub last_check: String,
+    /// A version "Skip this version" was clicked for: never offered again.
+    pub skipped: String,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        UpdateSettings { auto_check: true, last_check: String::new(), skipped: String::new() }
+    }
 }
 
 /// The window's layout, kept between starts.
@@ -307,6 +327,7 @@ impl Default for Settings {
             batch_subfolders: true,
             tag_scheme: scheme(crate::naming::TAG_SCHEME),
             ui: UiState::default(),
+            update: UpdateSettings::default(),
         }
     }
 }
@@ -478,6 +499,16 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&p).unwrap(), text, "the file stays as it was");
         assert_eq!(st.threads, Settings::default().threads);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn settings_from_before_updates_look_for_new_versions() {
+        let st = Settings::from_json(r#"{"codec":"Flac","threads":3}"#);
+        assert!(st.update.auto_check, "updates are looked for unless switched off");
+        assert!(st.update.last_check.is_empty() && st.update.skipped.is_empty());
+        let off = Settings::from_json(r#"{"update":{"auto_check":false,"skipped":"1.1.0"}}"#);
+        assert!(!off.update.auto_check);
+        assert_eq!(off.update.skipped, "1.1.0");
     }
 
     #[test]
