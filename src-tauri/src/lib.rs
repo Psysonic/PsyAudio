@@ -151,6 +151,7 @@ pub fn run() {
             cd_cmd::open_discogs_tokens,
             cd_cmd::set_own_cover,
             cd_cmd::remove_cover,
+            cd_cmd::choose_release,
             cd_cmd::eject,
             cd_cmd::measure_drive,
             cd_cmd::open_ctdb_page,

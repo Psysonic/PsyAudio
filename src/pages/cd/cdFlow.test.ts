@@ -4,13 +4,14 @@ vi.mock("../../ipc/commands", () => ({ saveSettings: vi.fn(() => Promise.resolve
 vi.mock("../../ipc/cd", async (original) => ({
   ...(await original<typeof import("../../ipc/cd")>()),
   measureDrive: vi.fn(() => Promise.resolve()),
+  chooseRelease: vi.fn(),
 }));
 
 import type { Settings } from "../../ipc/bindings/Settings";
-import { measureDrive } from "../../ipc/cd";
+import { chooseRelease, type DiscMetaView, measureDrive } from "../../ipc/cd";
 import { useCd } from "../../store/cd";
 import { useSettings } from "../../store/settings";
-import { lookupHandler, nextDisc } from "./cdFlow";
+import { chooseCandidate, lookupHandler, nextDisc } from "./cdFlow";
 
 const url = "https://db.cue.tools/ui/?tocid=Beispiel";
 const drive = { id: "G", name: "G:", model: "Band Drive X" };
@@ -74,5 +75,66 @@ describe("cd lookups", () => {
     useSettings.getState().load(settings([]));
     lookupHandler("G", nextDisc("G"))({ kind: "Ctdb", total: 0, url });
     expect(measureDrive).not.toHaveBeenCalled();
+  });
+});
+
+describe("choosing another match", () => {
+  const release = (id: string, album: string): DiscMetaView => ({
+    source: "MusicBrainz",
+    album,
+    artist: "Band",
+    year: "",
+    genre: "",
+    disc: 1,
+    disc_total: 1,
+    label: "",
+    release_id: id,
+    tracks: [],
+  });
+  const first = release("release-1", "Album One");
+  const second = release("release-2", "Album Two");
+
+  beforeEach(() => {
+    vi.mocked(chooseRelease).mockReset();
+    useCd.setState({
+      drive: "G",
+      disc: { tracks: [], total_seconds: 0, musicbrainz_id: "", freedb_id: "" },
+      candidates: [first, second],
+      meta: first,
+      cover: "data:image/jpeg;base64,FIRST",
+    });
+  });
+
+  it("brings_the_cover_of_the_chosen_release", async () => {
+    vi.mocked(chooseRelease).mockResolvedValue({ mime: "image/png", data_base64: "SECOND" });
+    await chooseCandidate(1);
+    expect(chooseRelease).toHaveBeenCalledWith("G", "release-2");
+    expect(useCd.getState().meta.album).toBe("Album Two");
+    expect(useCd.getState().cover).toBe("data:image/png;base64,SECOND");
+  });
+
+  it("a_release_without_cover_drops_the_first_ones", async () => {
+    vi.mocked(chooseRelease).mockResolvedValue(null);
+    await chooseCandidate(1);
+    expect(useCd.getState().cover).toBeNull();
+  });
+
+  it("the_first_cover_arriving_late_does_not_replace_the_chosen_one", async () => {
+    const handler = lookupHandler("G", nextDisc("G"));
+    useCd.setState({ candidates: [first, second], meta: first, cover: null });
+    vi.mocked(chooseRelease).mockResolvedValue({ mime: "image/png", data_base64: "SECOND" });
+    await chooseCandidate(1);
+    handler({ kind: "Cover", mime: "image/jpeg", data_base64: "FIRST" });
+    expect(useCd.getState().cover).toBe("data:image/png;base64,SECOND");
+  });
+
+  it("a_cover_for_a_match_left_meanwhile_is_dropped", async () => {
+    let answer: (v: { mime: string; data_base64: string }) => void = () => {};
+    vi.mocked(chooseRelease).mockReturnValue(new Promise((r) => (answer = r)));
+    const pending = chooseCandidate(1);
+    useCd.setState({ meta: first });
+    answer({ mime: "image/png", data_base64: "SECOND" });
+    await pending;
+    expect(useCd.getState().cover).toBe("data:image/jpeg;base64,FIRST");
   });
 });

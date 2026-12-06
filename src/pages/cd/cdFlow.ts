@@ -1,6 +1,7 @@
 import { i18n } from "../../i18n";
 import {
   cancelRip,
+  chooseRelease,
   type DiscInfo,
   type DiscMetaView,
   ejectDisc,
@@ -96,7 +97,12 @@ function applyLookup(drive: string, e: LookupEvent) {
       break;
     }
     case "Cover":
-      patchDisc(drive, { cover: `data:${e.mime};base64,${e.data_base64}` });
+      // the first match's cover; another match chosen meanwhile brings its own
+      patchDisc(drive, (d) =>
+        !d.candidates[0] || sameRelease(d.candidates[0], d.meta)
+          ? { cover: `data:${e.mime};base64,${e.data_base64}` }
+          : {},
+      );
       break;
     case "Ctdb":
       patchDisc(drive, { ctdb: { state: "done", total: e.total, url: e.url, reason: null } });
@@ -192,13 +198,14 @@ export async function askFirst(name: SourceName): Promise<void> {
 export async function discogsSearch(
   artist: string,
   album: string,
+  address = "",
   drive = shown(),
 ): Promise<boolean> {
   if (!drive) return false;
   const token = useSettings.getState().settings?.sources.discogs_token ?? "";
   patchDisc(drive, { lookup: "busy" });
   try {
-    const list = await searchDiscogs(drive, artist, album, token);
+    const list = await searchDiscogs(drive, artist, album, address, token);
     patchDisc(drive, (d) => ({
       candidates: list,
       lookup: "done",
@@ -218,10 +225,25 @@ export function sameRelease(a: DiscMetaView, b: DiscMetaView): boolean {
   return a.source === b.source && a.artist === b.artist && a.album === b.album && a.disc === b.disc;
 }
 
-export function chooseCandidate(i: number) {
+/** A match chosen from the list: its titles at once, then its own cover (the lookup brought
+ * only the first match's). The cover lands only while that match is still the chosen one. */
+export async function chooseCandidate(i: number) {
   const s = useCd.getState();
   const c = s.candidates[i];
-  if (c && s.disc) useCd.setState({ meta: fitted(c, s.disc) });
+  const drive = s.drive;
+  if (!c || !s.disc || !drive) return;
+  useCd.setState({ meta: fitted(c, s.disc) });
+  const id = c.source === "MusicBrainz" ? c.release_id : null;
+  try {
+    const cover = await chooseRelease(drive, id);
+    patchDisc(drive, (d) =>
+      sameRelease(c, d.meta)
+        ? { cover: cover ? `data:${cover.mime};base64,${cover.data_base64}` : null }
+        : {},
+    );
+  } catch {
+    // the disc changed meanwhile: its own lookup brings its cover
+  }
 }
 
 export function setMeta(change: (m: DiscMetaView) => void) {
