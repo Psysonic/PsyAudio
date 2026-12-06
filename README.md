@@ -1,9 +1,34 @@
+<!-- psy-suite:start -->
+<p align="center"><sub>Part of the <b>Psy Suite</b></sub></p>
+<table align="center">
+  <tr>
+    <td align="center" valign="top" width="25%">
+      <a href="https://github.com/Psysonic/psysonic"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Psysonic/psysonic/main/.github/psy-suite/psysonic-dark.svg"><img src="https://raw.githubusercontent.com/Psysonic/psysonic/main/.github/psy-suite/psysonic-light.svg" alt="Psysonic" height="28"></picture></a><br>
+      <sub>Desktop music player for Navidrome and Subsonic</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <a href="https://github.com/Psysonic/psysonic-mobile"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Psysonic/psysonic-mobile/main/.github/psy-suite/psysonic-mobile-dark.svg"><img src="https://raw.githubusercontent.com/Psysonic/psysonic-mobile/main/.github/psy-suite/psysonic-mobile-light.svg" alt="Psysonic Mobile" height="28"></picture></a><br>
+      <sub>Psysonic on iPhone, iPad and Android (beta)</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <a href="https://github.com/Psysonic/psysonic-hub"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Psysonic/psysonic-hub/main/.github/psy-suite/psysonic-hub-dark.svg"><img src="https://raw.githubusercontent.com/Psysonic/psysonic-hub/main/.github/psy-suite/psysonic-hub-light.svg" alt="Psysonic Hub" height="28"></picture></a><br>
+      <sub>Hand playback between your devices and control them from any of them</sub>
+    </td>
+    <td align="center" valign="top" width="25%">
+      <a href="https://github.com/Psysonic/PsyTags"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Psysonic/PsyTags/main/.github/psy-suite/psytags-dark.svg"><img src="https://raw.githubusercontent.com/Psysonic/PsyTags/main/.github/psy-suite/psytags-light.svg" alt="PsyTags" height="28"></picture></a><br>
+      <sub>Tag editor with automatic album tagging</sub>
+    </td>
+  </tr>
+</table>
+<!-- psy-suite:end -->
+
 <div align="center">
 
-<h1>
+<br><br>
+<h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/PsyAudio-wordmark.png">
-    <img src="assets/PsyAudio-wordmark-black.png" alt="PsyAudio" width="360">
+    <source media="(prefers-color-scheme: dark)" srcset=".github/psy-suite/psyaudio-dark.svg">
+    <img src=".github/psy-suite/psyaudio-light.svg" alt="PsyAudio" width="360">
   </picture>
 </h1>
 
@@ -199,4 +224,4 @@ Every language is one file in [`locales/`](locales): the English text on the lef
 
 ## License
 
-[GPL-3.0](LICENSE)
+Copyright (C) 2026 Psychotoxical. PsyAudio is licensed under GPL-3.0-or-later; the full text is in [LICENSE](LICENSE). Forks must keep [NOTICE.md](NOTICE.md) and credit the original project.

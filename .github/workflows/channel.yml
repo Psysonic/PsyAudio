@@ -10,7 +10,8 @@ name: Channel
 #   release: release fast-forwards to next; draft vX.Y.Z
 #   direct:  both steps at once, without a release candidate: next takes over main as above,
 #            release fast-forwards to it in the same push; draft vX.Y.Z
-# CHANGELOG.md needs a section for X.Y.Z; that is checked before the channel branch moves.
+# CHANGELOG.md needs a section for X.Y.Z, and a release (not a release candidate) one in
+# WHATS_NEW.md; that is checked before the channel branch moves.
 on:
   workflow_call:
     inputs:
@@ -111,6 +112,12 @@ jobs:
         run: |
           version=$(python3 .github/release/bump_version.py get)
           python3 .github/release/release_notes.py "$version" > /dev/null
+          # what the app shows after the update and in the update dialog: a release needs it
+          if [ "$CHANNEL" != next ]; then
+            python3 .github/release/whats_new.py "$version"
+          elif ! python3 .github/release/whats_new.py "$version" 2> /dev/null; then
+            echo "::warning::WHATS_NEW.md has no section for $version yet; the release will need it"
+          fi
           releases=$(gh release list --limit 200 --json tagName,isDraft)
           published=$(jq -r --arg t "v$version" '.[] | select(.tagName == $t and (.isDraft | not)) | .tagName' <<< "$releases")
           if [ -n "$published" ]; then
@@ -184,6 +191,11 @@ jobs:
       - name: Create or update the draft
         run: |
           python3 .github/release/release_notes.py "$VERSION" "$FILE_VERSION" > notes.md
+          # what the app shows under "What's new", as with Psysonic; a release has it (checked
+          # when the branch moved), a release candidate only if it is written already
+          if ! python3 .github/release/whats_new.py "$VERSION" "$RUNNER_TEMP/packages/whats-new.md"; then
+            echo "::warning::no whats-new.md for $VERSION yet"
+          fi
           shopt -s nullglob
           files=("$RUNNER_TEMP"/packages/*)
           if [ ${#files[@]} = 0 ]; then

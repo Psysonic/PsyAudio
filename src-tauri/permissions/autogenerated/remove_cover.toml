@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-remove-cover"
+description = "Enables the remove_cover command without any pre-configured scope."
+commands.allow = ["remove_cover"]
+
+[[permission]]
+identifier = "deny-remove-cover"
+description = "Denies the remove_cover command without any pre-configured scope."
+commands.deny = ["remove_cover"]

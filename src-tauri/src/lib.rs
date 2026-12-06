@@ -7,9 +7,11 @@ mod commands;
 mod effects_cmd;
 mod files_cmd;
 mod jobs;
+mod linux_webkit;
 #[cfg(target_os = "macos")]
 mod mac_menu;
 mod naming_cmd;
+mod release_cmd;
 mod run_cmd;
 mod settings_cmd;
 mod state;
@@ -70,6 +72,10 @@ fn send_files(app: &AppHandle, files: Vec<PathBuf>, source: &'static str) {
 }
 
 pub fn run() {
+    // first, before any thread: it may set WebKit variables in the process environment
+    #[cfg(target_os = "linux")]
+    linux_webkit::apply();
+
     let args: Vec<OsString> = std::env::args_os().collect();
     let demo = state::Demo::from_args(&args);
     let state = AppState { demo: demo.clone(), ..AppState::default() };
@@ -102,6 +108,9 @@ pub fn run() {
     }
     builder
         .plugin(tauri_plugin_dialog::init())
+        // new versions: the release's latest.json, each download checked against the public key
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             commands::frontend_ready,
@@ -137,10 +146,17 @@ pub fn run() {
             cd_cmd::list_drives,
             cd_cmd::read_disc,
             cd_cmd::lookup_disc,
+            cd_cmd::search_discogs,
+            cd_cmd::verify_discogs_token,
+            cd_cmd::open_discogs_tokens,
+            cd_cmd::set_own_cover,
+            cd_cmd::remove_cover,
             cd_cmd::eject,
             cd_cmd::measure_drive,
             cd_cmd::open_ctdb_page,
             tools_cmd::open_ffmpeg_download,
+            release_cmd::open_release_page,
+            release_cmd::whats_new_highlights,
             cd_cmd::start_rip,
             cd_cmd::cancel_rip,
             cd_cmd::preview_rip_name,
@@ -204,6 +220,40 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    /// Every command the window can call must be listed in build.rs and granted to the main
+    /// window in capabilities/main.json; a missing one only shows at run time ("… not allowed").
+    #[test]
+    fn every_registered_command_is_allowed() {
+        let lib = include_str!("lib.rs");
+        let build = include_str!("../build.rs");
+        let granted = include_str!("../capabilities/main.json");
+        let start = lib.find("generate_handler![").expect("handler list") + "generate_handler![".len();
+        let list = &lib[start..start + lib[start..].find(']').expect("end of list")];
+        let names: Vec<&str> = list.split(',').filter_map(|e| e.trim().rsplit("::").next()).filter(|n| !n.is_empty()).collect();
+        assert!(names.len() > 30, "found only {names:?}");
+        let missing: Vec<&&str> = names.iter().filter(|n| !build.contains(&format!("\"{n}\""))).collect();
+        assert!(missing.is_empty(), "registered but not allowed in build.rs: {missing:?}");
+        let not_granted: Vec<&&str> = names.iter().filter(|n| !granted.contains(&format!("\"allow-{}\"", n.replace('_', "-")))).collect();
+        assert!(not_granted.is_empty(), "not granted in capabilities/main.json: {not_granted:?}");
+    }
+
+    /// The in-app updater checks every download against this key: a placeholder would let no
+    /// update in, and a key of another app none of PsyAudio's.
+    #[test]
+    fn updater_has_a_public_key_and_asks_this_repository() {
+        use base64::Engine;
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let updater = &conf["plugins"]["updater"];
+        let key = updater["pubkey"].as_str().unwrap_or_default();
+        let text = base64::engine::general_purpose::STANDARD.decode(key).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+        assert!(text.starts_with("untrusted comment: minisign public key"), "not a minisign public key: {key}");
+        assert_eq!(updater["endpoints"][0], "https://github.com/Psysonic/PsyAudio/releases/latest/download/latest.json");
+        let granted = include_str!("../capabilities/main.json");
+        for p in ["updater:allow-check", "updater:allow-download-and-install", "process:allow-restart"] {
+            assert!(granted.contains(p), "{p} missing in capabilities/main.json");
+        }
+    }
+
     use super::*;
     use std::ffi::OsString;
     use std::path::Path;

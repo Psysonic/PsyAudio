@@ -78,6 +78,18 @@ pub struct DriveProfile {
     pub buffer_kb: Option<u32>,
 }
 
+/// The name of the cover picture saved in the album folder; the extension follows the picture.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub enum FolderArt {
+    /// folder.jpg (or .png)
+    #[default]
+    Folder,
+    /// cover.jpg (or .png)
+    Cover,
+}
+
 /// CD ripper settings.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -111,7 +123,10 @@ pub struct RipSettings {
     pub write_log: bool,
     pub write_cue: bool,
     pub embed_art: bool,
+    /// Save the cover as a picture file in the album folder (named by `folder_art`).
     pub folder_jpg: bool,
+    /// The name of that picture file.
+    pub folder_art: FolderArt,
     pub eject_after: bool,
     /// Stop ripping the disc after the first insecure track (default off).
     pub cancel_on_insecure: bool,
@@ -139,6 +154,7 @@ impl Default for RipSettings {
             write_cue: false,
             embed_art: true,
             folder_jpg: true,
+            folder_art: FolderArt::Folder,
             eject_after: false,
             cancel_on_insecure: false,
             name_scheme: scheme(crate::naming::CD_SCHEME),
@@ -232,6 +248,48 @@ pub struct Settings {
     /// What the window looked like (open columns, tiles, boxes); pages are "convert", "batch",
     /// "cd" and "settings".
     pub ui: UiState,
+    pub update: UpdateSettings,
+    /// Where the track info of a CD comes from, and in which order.
+    pub sources: SourceSettings,
+}
+
+/// Looking for new versions (at the start, at most once a day) and showing what is new after one.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct UpdateSettings {
+    /// Look at the start (at most once a day).
+    pub auto_check: bool,
+    /// The day of the last look, "YYYY-MM-DD" ("" for never).
+    pub last_check: String,
+    /// A version "Skip this version" was clicked for: never offered again.
+    pub skipped: String,
+    /// After an update, the sidebar points to what is new in this version.
+    pub show_news: bool,
+    /// The version whose news were opened or dismissed ("" for none yet).
+    pub news_seen: String,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        UpdateSettings { auto_check: true, last_check: String::new(), skipped: String::new(), show_news: true, news_seen: String::new() }
+    }
+}
+
+/// The sources of track info for a CD, as in PsyTags: asked in `order`, the first that finds
+/// the disc wins. Kept by name, so a source added later joins at the end.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct SourceSettings {
+    /// Source names in the order they are asked ("MusicBrainz", "gnudb", "Discogs").
+    pub order: Vec<String>,
+    /// Sources switched off.
+    pub off: Vec<String>,
+    /// The personal access token for Discogs ("" = Discogs is not asked).
+    pub discogs_token: String,
+    /// The user's e-mail address, which gnudb wants with every lookup ("" = gnudb is not asked).
+    pub gnudb_email: String,
 }
 
 /// The window's layout, kept between starts.
@@ -291,6 +349,8 @@ impl Default for Settings {
             batch_subfolders: true,
             tag_scheme: scheme(crate::naming::TAG_SCHEME),
             ui: UiState::default(),
+            update: UpdateSettings::default(),
+            sources: SourceSettings::default(),
         }
     }
 }
@@ -423,6 +483,16 @@ impl Settings {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_folder_picture_name_is_kept_and_defaults_to_folder() {
+        let old = Settings::from_json(r#"{"rip":{"folder_jpg":true}}"#);
+        assert_eq!(old.rip.folder_art, FolderArt::Folder, "settings from before keep folder.jpg");
+        let st = Settings::from_json(r#"{"rip":{"folder_art":"cover"}}"#);
+        assert_eq!(st.rip.folder_art, FolderArt::Cover);
+        let back = serde_json::to_value(&st.rip).unwrap();
+        assert_eq!(back["folder_art"], "cover");
+    }
+
     use super::*;
     use crate::naming::{CD_SCHEME, CONVERT_SCHEME, TAG_SCHEME};
     fn s(v: &[&str]) -> Vec<String> {
@@ -452,6 +522,36 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&p).unwrap(), text, "the file stays as it was");
         assert_eq!(st.threads, Settings::default().threads);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn settings_from_before_sources_keep_musicbrainz_only() {
+        let st = Settings::from_json(r#"{"codec":"Flac"}"#);
+        assert!(st.sources.order.is_empty() && st.sources.off.is_empty());
+        assert!(st.sources.discogs_token.is_empty() && st.sources.gnudb_email.is_empty());
+        let set = Settings::from_json(r#"{"sources":{"order":["gnudb"],"gnudb_email":"a@b.c"}}"#);
+        assert_eq!(set.sources.order, ["gnudb"]);
+        assert_eq!(set.sources.gnudb_email, "a@b.c");
+    }
+
+    #[test]
+    fn settings_from_before_updates_look_for_new_versions() {
+        let st = Settings::from_json(r#"{"codec":"Flac","threads":3}"#);
+        assert!(st.update.auto_check, "updates are looked for unless switched off");
+        assert!(st.update.last_check.is_empty() && st.update.skipped.is_empty());
+        let off = Settings::from_json(r#"{"update":{"auto_check":false,"skipped":"1.1.0"}}"#);
+        assert!(!off.update.auto_check);
+        assert_eq!(off.update.skipped, "1.1.0");
+    }
+
+    #[test]
+    fn settings_from_before_whats_new_show_it_after_an_update() {
+        let st = Settings::from_json(r#"{"update":{"auto_check":true,"last_check":"2026-12-06"}}"#);
+        assert!(st.update.show_news, "what is new is shown unless switched off");
+        assert!(st.update.news_seen.is_empty(), "1.0 has seen no version's news yet");
+        let off = Settings::from_json(r#"{"update":{"show_news":false,"news_seen":"1.1.0"}}"#);
+        assert!(!off.update.show_news);
+        assert_eq!(off.update.news_seen, "1.1.0");
     }
 
     #[test]

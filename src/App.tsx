@@ -1,13 +1,14 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { demoBatch, demoCd, demoFiles } from "./demo";
-import { resolveLanguage, setLanguage } from "./i18n";
+import { plural, resolveLanguage, setLanguage } from "./i18n";
 import { demoState, loadSettings } from "./ipc/commands";
 import { refreshEncode } from "./ipc/encode";
 import { frontendReady, onDragState, onFilesAdded } from "./ipc/events";
 import { loadNamingOptions } from "./ipc/naming";
 import { BatchPage } from "./pages/batch/BatchPage";
 import { CdPage } from "./pages/cd/CdPage";
+import { coverDrop, takeCoverFile } from "./pages/cd/cdFlow";
 import { addFiles } from "./pages/convert/addFiles";
 import { ConvertPage } from "./pages/convert/ConvertPage";
 import { OverwriteQuestion } from "./pages/convert/OverwriteQuestion";
@@ -17,7 +18,7 @@ import { CloseDialog } from "./shell/CloseDialog";
 import { Sidebar } from "./shell/Sidebar";
 import { Toast } from "./shell/Toast";
 import { firstFolder, useBatch } from "./store/batch";
-import { ripProgress, useCd } from "./store/cd";
+import { runningRips, useCd } from "./store/cd";
 import { loadEffectCatalogue } from "./store/effects";
 import { useEncode } from "./store/encode";
 import { useFiles } from "./store/files";
@@ -26,6 +27,10 @@ import "./shell/shell.css";
 import { useSettings } from "./store/settings";
 import { type Page, useUi } from "./store/ui";
 import { applyTheme } from "./theme";
+import { UpdateDialog } from "./update/UpdateDialog";
+import { checkAtStart } from "./update/updateFlow";
+import { firstStart } from "./whatsnew/news";
+import { WhatsNewPage } from "./whatsnew/WhatsNewPage";
 
 /** `--demo=<page>` names (German, as on the command line) to pages. */
 const DEMO_PAGES: Record<string, Page> = {
@@ -49,11 +54,16 @@ export function App() {
   const runProgress = useRun((s) => s.run?.maxOverall ?? 0);
   const runJob = runTitle ? { label: runTitle, progress: runProgress } : null;
   // the rip in the sidebar too (it may run during a conversion)
-  const ripRunning = useCd((s) => s.rip?.running ?? false);
-  const ripDone = useCd((s) => (s.rip?.running ? ripProgress(s) : 0));
+  // (every drive's rip as one line; plain numbers, so the selectors stay stable)
+  const ripCount = useCd((s) => runningRips(s).length);
+  const ripDone = useCd((s) => {
+    const rips = runningRips(s);
+    return rips.length ? rips.reduce((sum, r) => sum + r.progress, 0) / rips.length : 0;
+  });
+  const ripLabel = t(plural(ripCount, "Ripping CD", "Ripping {0} CDs"), { 0: String(ripCount) });
   const jobs = [
     ...(runJob ? [runJob] : []),
-    ...(ripRunning ? [{ label: t("Ripping CD"), progress: ripDone }] : []),
+    ...(ripCount > 0 ? [{ label: ripLabel, progress: ripDone }] : []),
   ];
   const lang = settings?.lang;
   const tools = settings ? JSON.stringify(settings.tools) : undefined;
@@ -62,8 +72,16 @@ export function App() {
     // listen first, then load the settings, then show the window with its theme and language
     const listeners = [
       onFilesAdded((e) => {
-        // a folder dropped on the batch page becomes its source; everything else goes to the converter
+        // a folder dropped on the batch page becomes its source, a picture on the CD page the
+        // disc's cover; everything else goes to the converter
         void (async () => {
+          if (e.source === "drop" && useUi.getState().page === "cd") {
+            const picture = coverDrop(e.paths);
+            if (picture) {
+              await takeCoverFile(picture);
+              return;
+            }
+          }
           if (e.source === "drop" && useUi.getState().page === "batch") {
             const folder = await firstFolder(e.paths);
             if (folder) {
@@ -93,10 +111,14 @@ export function App() {
       .then(loadSettings)
       .then(({ settings, warning }) => {
         useSettings.getState().load(settings);
+        // a fresh install has nothing new to point to; an update does
+        firstStart(settings.setup_done);
         // the first start opens the setup (a demo shows the page it names)
         const first = demoPage ? null : firstPage(settings.setup_done);
         if (first) useUi.getState().setPage(first);
         if (warning) useUi.getState().notify(warning);
+        // a new version: looked for a few seconds after the start, never in the sample mode
+        if (!demoPage) setTimeout(() => void checkAtStart(), 4000);
       })
       .catch((e: unknown) => useUi.getState().notify(String(e)))
       .finally(() => {
@@ -133,6 +155,7 @@ export function App() {
     cd: <CdPage />,
     settings: <SettingsPage />,
     setup: <SetupPage />,
+    whatsnew: <WhatsNewPage />,
   };
 
   return (
@@ -145,6 +168,7 @@ export function App() {
       <main>{pages[page]}</main>
       <OverwriteQuestion />
       <CloseDialog />
+      <UpdateDialog />
       <Toast />
     </div>
   );

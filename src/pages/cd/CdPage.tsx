@@ -8,13 +8,14 @@ import { FooterBar } from "../../shell/FooterBar";
 import { PageHeader } from "../../shell/PageHeader";
 import { SidePanel } from "../../shell/SidePanel";
 import { StepTiles, type Tile } from "../../shell/StepTiles";
-import { ripProgress, useCd } from "../../store/cd";
+import { allDiscs, ripProgress, showDrive, useCd } from "../../store/cd";
 import { useEncode } from "../../store/encode";
 import { useSettings } from "../../store/settings";
 import { useUi } from "../../store/ui";
 import { codecSummary, namingSummary } from "../convert/summary";
-import { cancel, ejectCd, readCd, rip, scanDrives, searchInfo } from "./cdFlow";
+import { cancel, ejectCd, readCd, rip, ripAll, ripReady, scanDrives, searchInfo } from "./cdFlow";
 import { DiscHeader } from "./DiscHeader";
+import { DriveTabs } from "./DriveTabs";
 import { ReadModePanel } from "./ReadModePanel";
 import { RipFormatPanel, RipNamingPanel, RipSavePanel } from "./RipPanels";
 import { summaryText } from "./status";
@@ -38,6 +39,8 @@ function RipFooter() {
   const selected = useCd((s) => s.selected);
   const rows = useCd((s) => s.rows);
   const ripState = useCd((s) => s.rip);
+  // "Rip all" from two drives with a disc ready on
+  const readyDrives = useCd((s) => allDiscs(s).filter(({ disc }) => ripReady(disc)).length);
   const [showLog, setShowLog] = useState(false);
   const running = ripState?.running ?? false;
   const elapsed = useElapsed(ripState?.startedAt, running);
@@ -54,6 +57,12 @@ function RipFooter() {
     >
       <Disc3 size={16} />
       {t(plural(count, "Rip 1 track", "Rip {0} tracks"), { 0: String(count) })}
+    </button>
+  );
+  const ripAllButton = readyDrives >= 2 && (
+    <button type="button" className="btn" onClick={() => void ripAll()}>
+      <Disc3 size={16} />
+      {t(plural(readyDrives, "Rip 1 drive", "Rip all {0} drives"), { 0: String(readyDrives) })}
     </button>
   );
 
@@ -80,10 +89,11 @@ function RipFooter() {
         >
           <i style={{ width: `${progress * 100}%` }} />
         </span>
-        <button type="button" className="btn" onClick={cancel}>
+        <button type="button" className="btn" onClick={() => cancel()}>
           <Square size={14} />
           {t("Cancel")}
         </button>
+        {ripAllButton}
         {ripButton}
       </FooterBar>
     );
@@ -118,6 +128,7 @@ function RipFooter() {
             <ScrollText size={16} />
             {t("Show log")}
           </button>
+          {ripAllButton}
           {ripButton}
         </FooterBar>
         {showLog && ripState && (
@@ -159,6 +170,7 @@ function RipFooter() {
         </b>
       }
     >
+      {ripAllButton}
       {ripButton}
     </FooterBar>
   );
@@ -177,7 +189,10 @@ export function CdPage() {
   const reading = useCd((s) => s.reading);
   const error = useCd((s) => s.error);
   const lookup = useCd((s) => s.lookup);
-  const busy = useCd((s) => (s.rip?.running ?? false) || s.offset.busy);
+  // only the shown drive: another drive may rip meanwhile
+  const busy = useCd(
+    (s) => (s.rip?.running ?? false) || (s.offset.busy && s.offset.drive === s.drive),
+  );
 
   useEffect(() => {
     if (!useCd.getState().scanned) void scanDrives();
@@ -247,20 +262,22 @@ export function CdPage() {
     <div className="page">
       <div className="page-main">
         <PageHeader title={t("CD-Ripper")} page="cd" firstTile="format">
-          <select
-            className="dd sm"
-            aria-label={t("Drive")}
-            value={drive ?? ""}
-            disabled={drives.length === 0 || busy}
-            onChange={(e) => useCd.setState({ drive: e.target.value })}
-          >
-            {drives.length === 0 && <option value="">{t("No drive")}</option>}
-            {drives.map((d) => (
-              <option key={d.id} value={d.id}>
-                {t("Drive {d}", { d: d.name })}
-              </option>
-            ))}
-          </select>
+          {drives.length < 2 && (
+            <select
+              className="dd sm"
+              aria-label={t("Drive")}
+              value={drive ?? ""}
+              disabled={drives.length === 0 || busy}
+              onChange={(e) => showDrive(e.target.value)}
+            >
+              {drives.length === 0 && <option value="">{t("No drive")}</option>}
+              {drives.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {t("Drive {d}", { d: d.name })}
+                </option>
+              ))}
+            </select>
+          )}
           <button
             type="button"
             className="btn"
@@ -292,7 +309,19 @@ export function CdPage() {
           </button>
         </PageHeader>
         <StepTiles page="cd" tiles={tiles} />
-        <div className="content cd-content">{body}</div>
+        <DriveTabs />
+        {drives.length >= 2 && drive ? (
+          <div
+            className="content cd-content"
+            id="cd-drive-panel"
+            role="tabpanel"
+            aria-labelledby={`drive-tab-${drive}`}
+          >
+            {body}
+          </div>
+        ) : (
+          <div className="content cd-content">{body}</div>
+        )}
         <RipFooter />
       </div>
       <SidePanel page="cd" titles={titles}>

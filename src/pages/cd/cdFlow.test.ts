@@ -42,14 +42,14 @@ describe("cd lookups", () => {
       drives: [drive],
       drive: "G",
       rip: null,
-      offset: { busy: false, fraction: 0 },
+      offset: { busy: false, fraction: 0, drive: null },
       ctdb: { state: "busy", total: 0, url: null, reason: null },
     });
   });
 
   it("stale_lookup_is_ignored", () => {
-    const old = lookupHandler(nextDisc());
-    nextDisc(); // the next disc was read meanwhile
+    const old = lookupHandler("G", nextDisc("G"));
+    nextDisc("G"); // the next disc was read meanwhile
     old({ kind: "Cover", mime: "image/jpeg", data_base64: "AAAA" });
     old({ kind: "Ctdb", total: 7, url });
     expect(useCd.getState().cover).toBeNull();
@@ -57,22 +57,22 @@ describe("cd lookups", () => {
   });
 
   it("current_lookup_applies", () => {
-    const now = lookupHandler(nextDisc());
+    const now = lookupHandler("G", nextDisc("G"));
     now({ kind: "Ctdb", total: 7, url });
     expect(useCd.getState().ctdb).toEqual({ state: "done", total: 7, url, reason: null });
   });
 
   it("auto_measure_runs_only_without_profile", () => {
-    lookupHandler(nextDisc())({ kind: "Ctdb", total: 7, url });
+    lookupHandler("G", nextDisc("G"))({ kind: "Ctdb", total: 7, url });
     expect(measureDrive).not.toHaveBeenCalled();
     useSettings.getState().load(settings([]));
-    lookupHandler(nextDisc())({ kind: "Ctdb", total: 7, url });
+    lookupHandler("G", nextDisc("G"))({ kind: "Ctdb", total: 7, url });
     expect(measureDrive).toHaveBeenCalledWith("G", expect.any(Function));
   });
 
   it("no_auto_measure_with_a_disc_ctdb_does_not_know", () => {
     useSettings.getState().load(settings([]));
-    lookupHandler(nextDisc())({ kind: "Ctdb", total: 0, url });
+    lookupHandler("G", nextDisc("G"))({ kind: "Ctdb", total: 0, url });
     expect(measureDrive).not.toHaveBeenCalled();
   });
 });

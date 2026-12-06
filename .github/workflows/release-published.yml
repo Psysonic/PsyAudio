@@ -1,7 +1,8 @@
 name: After the release
 
 # Runs when a release (not a release candidate) is published by hand: main gets its version
-# number and its CHANGELOG.md section through a pull request, so the next RC starts from there.
+# number and its CHANGELOG.md section through a pull request, so the next RC starts from there,
+# and the release gets latest.json for the in-app updater.
 # Needs "Allow GitHub Actions to create and approve pull requests" in the repository settings;
 # without it the run ends with a link to open the pull request by hand.
 on:
@@ -50,3 +51,34 @@ jobs:
           fi
           # the CI of a pull request opened by this workflow waits for "Approve and run" in the run
           echo "::notice::Approve the CI run of the pull request (Approve and run), then merge it"
+
+  updater:
+    name: In-app update (latest.json)
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install the Tauri CLI
+        run: npm ci
+      # signs the code-signed Windows installer (refuses the unsigned CI build) and writes
+      # latest.json from the WHATS_NEW.md section and the .sig files of the release
+      - name: Sign the Windows installer and write latest.json
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::notice::No updater key yet: this release offers no in-app update"
+            exit 0
+          fi
+          python3 .github/release/updater_manifest.py "$TAG"

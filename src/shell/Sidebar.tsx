@@ -11,10 +11,11 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import wordmark1x from "../assets/wordmark-1x.png";
-import wordmark2x from "../assets/wordmark-2x.png";
+import wordmarkUrl from "../assets/wordmark.svg";
 import { useSettings } from "../store/settings";
 import { type Page, useUi } from "../store/ui";
+import { useUpdate } from "../store/update";
+import { NewsHint } from "../whatsnew/NewsHint";
 
 interface Job {
   label: string;
@@ -38,6 +39,7 @@ export function Sidebar({ counts = {}, ffmpeg, jobs = [] }: Props) {
   const setPage = useUi((s) => s.setPage);
   const collapsed = useSettings((s) => s.settings?.ui.sidebar_collapsed ?? false);
   const update = useSettings((s) => s.update);
+  const updateReady = useUpdate((s) => s.offer !== null);
 
   const item = (id: Page, icon: ReactNode, label: string) => {
     const count = counts[id] ?? 0;
@@ -64,8 +66,7 @@ export function Sidebar({ counts = {}, ffmpeg, jobs = [] }: Props) {
         aria-label="PsyAudio"
         style={
           {
-            "--wm-1x": `url(${wordmark1x})`,
-            "--wm-2x": `url(${wordmark2x})`,
+            "--wordmark": `url("${wordmarkUrl}")`,
           } as React.CSSProperties
         }
       />
@@ -85,6 +86,7 @@ export function Sidebar({ counts = {}, ffmpeg, jobs = [] }: Props) {
       <p className="grp">{t("System")}</p>
       {item("settings", <SlidersHorizontal size={17} />, t("Settings"))}
       {item("setup", <Wand2 size={17} />, t("Setup"))}
+      <NewsHint collapsed={collapsed} />
       <div className="side-foot">
         {ffmpeg !== undefined && (
           <span className={ffmpeg ? "status ok" : "status warn"}>
@@ -94,7 +96,13 @@ export function Sidebar({ counts = {}, ffmpeg, jobs = [] }: Props) {
             </span>
           </span>
         )}
-        <span className="version nav-label">{__APP_VERSION__}</span>
+        <span className="version nav-label">
+          {updateReady && (
+            <i className="update-dot" title={t("A new version is available")} aria-hidden="true" />
+          )}
+          {__APP_VERSION__}
+          {updateReady && <span className="sr-only">{t("A new version is available")}</span>}
+        </span>
       </div>
       <button
         type="button"

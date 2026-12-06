@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type Page = "convert" | "batch" | "cd" | "settings" | "setup";
+export type Page = "convert" | "batch" | "cd" | "settings" | "setup" | "whatsnew";
 
 interface Toast {
   id: number;
@@ -9,6 +9,8 @@ interface Toast {
 
 interface UiState {
   page: Page;
+  /** The page before the current one: "What's new" closes back to it. */
+  previous: Page;
   toast: Toast | null;
   /** Files are being dragged over the window. */
   dragging: boolean;
@@ -22,9 +24,10 @@ let next = 1;
 
 export const useUi = create<UiState>((set) => ({
   page: "convert",
+  previous: "convert",
   toast: null,
   dragging: false,
-  setPage: (page) => set({ page }),
+  setPage: (page) => set((s) => (page === s.page ? {} : { page, previous: s.page })),
   setDragging: (dragging) => set({ dragging }),
   notify: (text) => {
     next += 1;
