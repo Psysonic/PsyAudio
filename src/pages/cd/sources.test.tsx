@@ -112,10 +112,36 @@ describe("track info from several sources", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Search" }));
     });
-    expect(searchDiscogs).toHaveBeenCalledWith("G", "Band", "Album", "token");
+    expect(searchDiscogs).toHaveBeenCalledWith("G", "Band", "Album", "", "token");
     expect(useCd.getState().meta.album).toBe("Album (Remaster)");
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Discogs: 1 match")).toBeInTheDocument();
+  });
+
+  it("Search Discogs by a pasted address; vinyl and cassette matches say so", async () => {
+    load({ discogs_token: "token" });
+    useCd.setState({ meta: { ...emptyMeta(), artist: "Various", album: "Jazz Christmas" } });
+    const vinyl = { ...release("Discogs", "The Best Of"), format: "Vinyl" };
+    vi.mocked(searchDiscogs).mockResolvedValue([release("Discogs", "Jazz Christmas"), vinyl]);
+    render(<DiscHeader />);
+    fireEvent.click(screen.getByRole("button", { name: "Search Discogs …" }));
+    const dialog = screen.getByRole("dialog");
+    const field = within(dialog).getByLabelText("Discogs address or number");
+    expect(field).toHaveAccessibleDescription(
+      "A release or master page from discogs.com. The address wins over the name.",
+    );
+    const address = "https://www.discogs.com/release/1-Band-Album";
+    fireEvent.change(field, { target: { value: address } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    });
+    expect(searchDiscogs).toHaveBeenCalledWith("G", "Various", "Jazz Christmas", address, "token");
+    expect(
+      screen.getByRole("option", { name: "Band – The Best Of (2001) · Vinyl" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("option", { name: "Band – Jazz Christmas (2001)" }),
+    ).toBeInTheDocument();
   });
 
   it("a source left out for lack of an address or token says so and leads to the settings", () => {

@@ -37,6 +37,8 @@ export interface DiscMetaView {
   label: string;
   /** The catalog number (Discogs, MusicBrainz). */
   catalog?: string;
+  /** The medium when it is not a CD ("Vinyl", "Cassette"; Discogs); "" for a CD. */
+  format?: string;
   release_id: string | null;
   tracks: TrackMeta[];
 }
@@ -115,14 +117,16 @@ export function lookupDisc(
   return invoke<void>("lookup_disc", { drive, musicbrainz, ctdb, sources, on });
 }
 
-/** "Search Discogs …" by hand: the releases with the disc's number of tracks. */
+/** "Search Discogs …" by hand: a pasted release or master address, else artist and album; the
+ * releases with the disc's number of tracks. */
 export function searchDiscogs(
   drive: string,
   artist: string,
   album: string,
+  address: string,
   token: string,
 ): Promise<DiscMetaView[]> {
-  return invoke<DiscMetaView[]>("search_discogs", { drive, artist, album, token });
+  return invoke<DiscMetaView[]>("search_discogs", { drive, artist, album, address, token });
 }
 
 /** Opens Discogs' page where an account makes its personal token. */

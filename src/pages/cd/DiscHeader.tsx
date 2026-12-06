@@ -215,7 +215,7 @@ export function DiscHeader() {
               {candidates.map((c, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: gnudb and Discogs matches have no id; the list is replaced, never reordered
                 <option key={`${c.release_id ?? ""}-${i}`} value={String(i)}>
-                  {`${c.artist} – ${c.album}${c.year ? ` (${c.year})` : ""}`}
+                  {`${c.artist} – ${c.album}${c.year ? ` (${c.year})` : ""}${c.format ? ` · ${c.format}` : ""}`}
                 </option>
               ))}
             </select>

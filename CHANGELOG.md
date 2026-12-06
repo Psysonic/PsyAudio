@@ -4,6 +4,10 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Added
+
+- "Search Discogs …" takes the address of a release or master page from discogs.com (or its number) besides artist and album, for albums with a name too common to find. When Discogs has an album only on vinyl or cassette with the same tracks, those releases are offered too, marked "Vinyl" or "Cassette" in the list of matches (reported by Lincoln on Discord).
+
 ### Fixed
 
 - Choosing another match on the CD page brings that release's cover; the rip wrote the first match's cover under the chosen album, and a release without a cover kept it too (reported by Lincoln on Discord).
