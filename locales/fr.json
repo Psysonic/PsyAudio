@@ -395,7 +395,7 @@
  "Load profile …": "Charger un profil …",
  "Location": "Emplacement",
  "Log": "Journal",
- "Look for new versions at the start (at most once a day)": "Rechercher de nouvelles versions au démarrage (au plus une fois par jour)",
+ "Look for new versions at every start": "Rechercher de nouvelles versions à chaque démarrage",
  "Look up track info": "Rechercher les infos des pistes",
  "Looking up track info…": "Recherche des infos des pistes…",
  "Looking …": "Recherche …",

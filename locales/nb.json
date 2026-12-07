@@ -395,7 +395,7 @@
  "Load profile …": "Last inn profil …",
  "Location": "Plassering",
  "Log": "Logg",
- "Look for new versions at the start (at most once a day)": "Se etter nye versjoner ved oppstart (høyst én gang om dagen)",
+ "Look for new versions at every start": "Se etter nye versjoner ved hver oppstart",
  "Look up track info": "Slå opp sporinformasjon",
  "Looking up track info…": "Slår opp sporinformasjon…",
  "Looking …": "Søker …",

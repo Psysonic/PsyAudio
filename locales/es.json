@@ -395,7 +395,7 @@
  "Load profile …": "Cargar perfil …",
  "Location": "Ubicación",
  "Log": "Registro",
- "Look for new versions at the start (at most once a day)": "Buscar nuevas versiones al iniciar (como mucho una vez al día)",
+ "Look for new versions at every start": "Buscar nuevas versiones en cada inicio",
  "Look up track info": "Buscar información de pistas",
  "Looking up track info…": "Buscando información de pistas…",
  "Looking …": "Buscando …",

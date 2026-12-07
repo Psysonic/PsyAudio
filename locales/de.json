@@ -395,7 +395,7 @@
  "Load profile …": "Profil laden …",
  "Location": "Speicherort",
  "Log": "Protokoll",
- "Look for new versions at the start (at most once a day)": "Beim Start nach neuen Versionen suchen (höchstens einmal am Tag)",
+ "Look for new versions at every start": "Bei jedem Start nach neuen Versionen suchen",
  "Look up track info": "Titel-Infos suchen",
  "Looking up track info…": "Titel-Infos werden gesucht …",
  "Looking …": "Suche …",

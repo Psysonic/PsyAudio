@@ -404,7 +404,7 @@
  "Load profile …": "Загрузить профиль …",
  "Location": "Расположение",
  "Log": "Журнал",
- "Look for new versions at the start (at most once a day)": "Искать новые версии при запуске (не чаще раза в день)",
+ "Look for new versions at every start": "Искать новые версии при каждом запуске",
  "Look up track info": "Найти информацию о треках",
  "Looking up track info…": "Поиск информации о треках…",
  "Looking …": "Поиск …",

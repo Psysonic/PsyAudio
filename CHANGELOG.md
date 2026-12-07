@@ -4,6 +4,10 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Changed
+
+- PsyAudio looks for a new version at every start instead of at most once a day, so a version released the same day is offered at the next start.
+
 ### Fixed
 
 - On Windows, PsyAudio started while the installer is still copying its files (an update, a new install) quits at once instead of starting from half-copied files; the installer starts it when it is done.

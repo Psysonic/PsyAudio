@@ -404,7 +404,7 @@
  "Load profile …": "Wczytaj profil …",
  "Location": "Lokalizacja",
  "Log": "Dziennik",
- "Look for new versions at the start (at most once a day)": "Szukaj nowych wersji przy uruchamianiu (najwyżej raz dziennie)",
+ "Look for new versions at every start": "Szukaj nowych wersji przy każdym uruchomieniu",
  "Look up track info": "Wyszukaj informacje o utworach",
  "Looking up track info…": "Wyszukiwanie informacji o utworach…",
  "Looking …": "Szukanie …",

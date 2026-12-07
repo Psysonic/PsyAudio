@@ -39,7 +39,7 @@ export function UpdatesBox() {
   return (
     <CollapsibleBox id="updates" title={t("Updates")} summary={summary}>
       <Check
-        label={t("Look for new versions at the start (at most once a day)")}
+        label={t("Look for new versions at every start")}
         checked={u.auto_check}
         onChange={(on) =>
           update((s) => {

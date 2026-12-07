@@ -395,7 +395,7 @@
  "Load profile …": "Profil betöltése …",
  "Location": "Hely",
  "Log": "Napló",
- "Look for new versions at the start (at most once a day)": "Új verziók keresése induláskor (legfeljebb naponta egyszer)",
+ "Look for new versions at every start": "Új verziók keresése minden induláskor",
  "Look up track info": "Számadatok keresése",
  "Looking up track info…": "Számadatok keresése…",
  "Looking …": "Keresés …",
