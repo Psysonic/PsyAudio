@@ -193,6 +193,19 @@ class UpdaterManifestTests(unittest.TestCase):
         iss = (HERE.parents[1] / "packaging" / "psyaudio.iss").read_text(encoding="utf-8")
         self.assertIn("RedirectionGuard=no", iss)
 
+    def test_psyaudio_does_not_start_from_half_copied_files(self):
+        # the setup holds the mutex setup_guard.rs looks for, and starts PsyAudio with the switch
+        # that lets it through once the files are in place
+        iss = (HERE.parents[1] / "packaging" / "psyaudio.iss").read_text(encoding="utf-8")
+        guard = (HERE.parents[1] / "crates" / "core" / "src" / "setup_guard.rs").read_text(encoding="utf-8")
+        self.assertIn(r"SetupMutex=PsyAudioSetupRunning,Global\PsyAudioSetupRunning", iss)
+        self.assertIn('pub const MUTEX: &str = "PsyAudioSetupRunning";', guard)
+        self.assertIn('pub const AFTER_SETUP: &str = "--after-setup";', guard)
+        runs = [l for l in iss.splitlines() if l.startswith('Filename: "{app}\{#AppExe}"')]
+        self.assertEqual(len(runs), 2)
+        for line in runs:
+            self.assertIn('Parameters: "--after-setup"', line)
+
     def test_the_signed_setup_signs_ffmpeg_and_the_encoder_programs(self):
         # with /DSign every program in the setup carries the signature, not only PsyAudio.exe
         iss = (HERE.parents[1] / "packaging" / "psyaudio.iss").read_text(encoding="utf-8")
