@@ -20,6 +20,7 @@ pub mod rip;
 pub mod rip_folder;
 pub mod scsi;
 pub mod settings;
+pub mod setup_guard;
 pub mod sources;
 pub mod tags;
 pub mod timefmt;

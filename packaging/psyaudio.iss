@@ -51,6 +51,9 @@ PrivilegesRequired=lowest
 #if Ver >= EncodeVer(6, 4, 0)
 RedirectionGuard=no
 #endif
+; held while the setup runs: PsyAudio started meanwhile (from the Explorer, the Start menu) quits
+; at once instead of loading half-copied files (crates/core/src/setup_guard.rs)
+SetupMutex=PsyAudioSetupRunning,Global\PsyAudioSetupRunning
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile=..\LICENSE
@@ -104,9 +107,10 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: 
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon; AppUserModelID: "app.psyaudio"
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; --after-setup: all files are in place, so PsyAudio starts although the setup still holds its mutex
+Filename: "{app}\{#AppExe}"; Parameters: "--after-setup"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 ; an in-app update closed PsyAudio and runs this setup silently: start it again afterwards
-Filename: "{app}\{#AppExe}"; Flags: nowait postinstall; Check: StartedByUpdater
+Filename: "{app}\{#AppExe}"; Parameters: "--after-setup"; Flags: nowait postinstall; Check: StartedByUpdater
 
 [Code]
 const
