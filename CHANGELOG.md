@@ -10,6 +10,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 ### Changed
 
+- All buttons have the same height; the main button differs only in colour, so a row of buttons is even.
 - PsyAudio looks for a new version at every start instead of at most once a day, so a version released the same day is offered at the next start.
 
 ### Fixed
