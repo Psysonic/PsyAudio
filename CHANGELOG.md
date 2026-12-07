@@ -9,6 +9,10 @@ Every version has its own section. The section of a version becomes the text of 
 - APE, Musepack and DSD work right after installing, on Windows, macOS and Linux: Monkey's Audio (`mac`), `mpcenc` and SoX (sox_ng) now ship with PsyAudio beside FFmpeg, signed on Windows and macOS. A program set in Settings › Encoder programs still wins; the settings name each shipped one "bundled", and a missing program is named the same way on every system instead of as a Windows file (reported by moldavia on Discord).
 - "Search Discogs …" takes the address of a release or master page from discogs.com (or its number) besides artist and album, for albums with a name too common to find. When Discogs has an album only on vinyl or cassette with the same tracks, those releases are offered too, marked "Vinyl" or "Cassette" in the list of matches (reported by Lincoln on Discord).
 
+### Changed
+
+- This release is 1.2.0, not 1.1.1: it brings new features, so the minor version rises.
+
 ### Fixed
 
 - Choosing another match on the CD page brings that release's cover; the rip wrote the first match's cover under the chosen album, and a release without a cover kept it too (reported by Lincoln on Discord).

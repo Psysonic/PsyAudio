@@ -12,6 +12,34 @@ Inside a section: `## Highlights` with one `###` block per new feature, most not
 then `## Improved` and `## Fixed` as short lists. No pull request numbers, no names, no links
 needed.
 
+## [1.2.0] - 2026-12-07
+
+## Highlights
+
+### APE, Musepack and DSD work right away
+
+PsyAudio now comes with the programs for Monkey's Audio (APE), Musepack and DSD, just like it
+comes with FFmpeg. These formats work right after installing, on Windows, macOS and Linux, with
+nothing else to install.
+
+- Settings › Encoder programs shows them as "bundled".
+- A program of your own still wins when you set its path there.
+
+### Find any release on Discogs
+
+"Search Discogs …" on the CD page now also takes the address of a release from discogs.com. Paste
+it when the album's name is too common to be found, such as a "Jazz Christmas" by "Various
+Artists".
+
+- A master page works too: PsyAudio takes its main release.
+- When Discogs has an album only on vinyl or cassette with the same tracks, those releases are
+  offered as well, marked "Vinyl" or "Cassette".
+
+## Fixed
+
+- When a CD has several matches and you pick another one, its own cover now goes into the files,
+  not the cover of the first match.
+
 ## [1.1.0] - 2026-12-06
 
 ## Highlights
