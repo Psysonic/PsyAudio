@@ -24,6 +24,20 @@ use tauri::{AppHandle, Manager, State};
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_release_pages_of_discogs_open() {
+        assert!(super::is_release_page("https://www.discogs.com/release/16058744"));
+        for no in [
+            "https://www.discogs.com/release/",
+            "https://www.discogs.com/release/1?x",
+            "https://evil.example/release/1",
+            "file:///c:/x",
+            "https://www.discogs.com/release/1/../../x",
+        ] {
+            assert!(!super::is_release_page(no), "{no}");
+        }
+    }
+
     use super::*;
     use psyaudio_core::cdrip::TocTrack;
 
@@ -522,20 +536,81 @@ pub async fn search_discogs(
     album: String,
     address: String,
     token: String,
-) -> Result<Vec<DiscMetaView>, String> {
+) -> Result<DiscogsResults, String> {
     let d = drive_char(&drive)?;
     let toc = state.cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).toc.clone().ok_or_else(|| t("Read a CD first").to_string())?;
     let address = match address.trim() {
         "" => None,
         text => Some(discogs::parse_address(text).ok_or_else(|| t("This is not a Discogs address").to_string())?),
     };
-    let list = tauri::async_runtime::spawn_blocking(move || match address {
-        Some(a) => discogs::lookup_address(&toc, &token, a),
-        None => discogs::lookup(&toc, &token, &artist, &album, false),
+    let disc = discogs::disc_lengths(&toc);
+    let hits = tauri::async_runtime::spawn_blocking(move || match address {
+        Some(a) => discogs::search_address(&toc, &token, a),
+        None => discogs::search(&toc, &token, &artist, &album),
     })
     .await
     .map_err(|e| e.to_string())??;
-    Ok(list.iter().map(DiscMetaView::from).collect())
+    Ok(DiscogsResults { disc, hits: hits.iter().map(HitView::from).collect() })
+}
+
+/// What "Search Discogs …" found: the disc's track lengths and the releases.
+#[derive(Clone, Debug, Serialize)]
+pub struct DiscogsResults {
+    disc: Vec<i64>,
+    hits: Vec<HitView>,
+}
+
+/// One release of the results window.
+#[derive(Clone, Debug, Serialize)]
+pub struct HitView {
+    url: String,
+    artist: String,
+    album: String,
+    year: String,
+    country: String,
+    format: String,
+    label: String,
+    catalog: String,
+    tracks: Vec<HitTrack>,
+    /// The track info for the disc; null when the number of tracks does not fit.
+    meta: Option<DiscMetaView>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct HitTrack {
+    title: String,
+    seconds: Option<i64>,
+}
+
+impl From<&discogs::Hit> for HitView {
+    fn from(h: &discogs::Hit) -> Self {
+        HitView {
+            url: format!("https://www.discogs.com/release/{}", h.id),
+            artist: h.artist.clone(),
+            album: h.album.clone(),
+            year: h.year.clone(),
+            country: h.country.clone(),
+            format: h.format.clone(),
+            label: h.label.clone(),
+            catalog: h.catalog.clone(),
+            tracks: h.tracks.iter().map(|(title, seconds)| HitTrack { title: title.clone(), seconds: *seconds }).collect(),
+            meta: h.meta.as_ref().map(DiscMetaView::from),
+        }
+    }
+}
+
+/// "https://www.discogs.com/release/<number>", as [`HitView`] makes it, and nothing else.
+fn is_release_page(url: &str) -> bool {
+    url.strip_prefix("https://www.discogs.com/release/").is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// Opens a release's page on discogs.com in the browser; only pages there.
+#[tauri::command]
+pub fn open_discogs_release(url: String) -> Result<(), String> {
+    if !is_release_page(&url) {
+        return Err(t("This is not a Discogs address").into());
+    }
+    psyaudio_core::audio::open_external(url.as_ref())
 }
 
 /// Opens Discogs' page for personal tokens in the browser; only that page.

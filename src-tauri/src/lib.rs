@@ -154,6 +154,7 @@ pub fn run() {
             cd_cmd::search_discogs,
             cd_cmd::verify_discogs_token,
             cd_cmd::open_discogs_tokens,
+            cd_cmd::open_discogs_release,
             cd_cmd::set_own_cover,
             cd_cmd::remove_cover,
             cd_cmd::choose_release,

@@ -37,6 +37,7 @@ const COMMANDS: &[&str] = &[
     "search_discogs",
     "verify_discogs_token",
     "open_discogs_tokens",
+    "open_discogs_release",
     "set_own_cover",
     "remove_cover",
     "choose_release",

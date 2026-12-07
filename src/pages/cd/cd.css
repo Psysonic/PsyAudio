@@ -473,3 +473,160 @@
   font-size: 12px;
   line-height: 1.4;
 }
+
+/* "Search Discogs …" results: the releases found, the chosen one's tracks beside the disc's */
+.picker.discogs-results {
+  width: min(960px, 100%);
+}
+.discogs-results-head {
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.discogs-results-head h2 {
+  margin: 0;
+}
+.discogs-results-head .muted {
+  font-size: 13px;
+}
+.discogs-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  min-height: 0;
+  flex: 1;
+}
+@media (max-width: 860px) {
+  .discogs-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.discogs-list {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  max-height: 52vh;
+}
+.discogs-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px 88px 96px 52px;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 13px;
+  cursor: pointer;
+}
+.discogs-row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.discogs-row .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.discogs-row-head {
+  position: sticky;
+  top: 0;
+  background: var(--bg-sidebar);
+  color: var(--text-muted);
+  font-weight: 500;
+  cursor: default;
+  border-bottom-color: var(--border);
+}
+.discogs-row[role="option"]:hover {
+  background: var(--bg-card);
+}
+.discogs-row[aria-selected="true"] {
+  background: var(--selection);
+}
+.discogs-row[role="option"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.discogs-row.off {
+  color: var(--text-disabled);
+}
+.discogs-row.off[aria-selected="true"] {
+  color: var(--text-secondary);
+}
+.discogs-album {
+  display: flex;
+  flex-direction: column;
+}
+.discogs-album b {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.discogs-album .muted {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.discogs-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-app);
+  overflow-y: auto;
+  max-height: 52vh;
+}
+.discogs-preview h3 {
+  margin: 0;
+  font: 600 14px var(--font-display);
+}
+.discogs-preview header p {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+.discogs-note {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.discogs-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+.discogs-tracks {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.discogs-tracks th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding: 3px 4px;
+}
+.discogs-tracks td {
+  padding: 3px 4px;
+}
+.discogs-tracks .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.discogs-tracks .fits {
+  color: var(--positive);
+}
+.discogs-tracks .differs {
+  color: var(--warning);
+}
+.discogs-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+}

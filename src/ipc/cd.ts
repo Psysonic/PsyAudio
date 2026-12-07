@@ -117,16 +117,45 @@ export function lookupDisc(
   return invoke<void>("lookup_disc", { drive, musicbrainz, ctdb, sources, on });
 }
 
-/** "Search Discogs …" by hand: a pasted release or master address, else artist and album; the
- * releases with the disc's number of tracks. */
+/** One release found on Discogs, as the results window lists it. */
+export interface DiscogsHit {
+  /** Its page on discogs.com. */
+  url: string;
+  artist: string;
+  album: string;
+  year: string;
+  country: string;
+  /** "CD", "2×CD + DVD", "Vinyl"; "" when Discogs names none. */
+  format: string;
+  label: string;
+  catalog: string;
+  /** The tracks of the medium closest to the disc; seconds null when Discogs has no length. */
+  tracks: { title: string; seconds: number | null }[];
+  /** The track info for the disc; null when the number of tracks does not fit. */
+  meta: DiscMetaView | null;
+}
+
+export interface DiscogsResults {
+  /** The lengths of the disc's tracks in seconds. */
+  disc: number[];
+  hits: DiscogsHit[];
+}
+
+/** "Search Discogs …" by hand: a pasted release or master address, else artist and album;
+ * every release found, the ones that fit the disc first. */
 export function searchDiscogs(
   drive: string,
   artist: string,
   album: string,
   address: string,
   token: string,
-): Promise<DiscMetaView[]> {
-  return invoke<DiscMetaView[]>("search_discogs", { drive, artist, album, address, token });
+): Promise<DiscogsResults> {
+  return invoke<DiscogsResults>("search_discogs", { drive, artist, album, address, token });
+}
+
+/** Opens a release's page on discogs.com. */
+export function openDiscogsRelease(url: string): Promise<void> {
+  return invoke<void>("open_discogs_release", { url });
 }
 
 /** Opens Discogs' page where an account makes its personal token. */
