@@ -48,6 +48,7 @@
     "allow-search-discogs",
     "allow-verify-discogs-token",
     "allow-open-discogs-tokens",
+    "allow-open-discogs-release",
     "allow-set-own-cover",
     "allow-remove-cover",
     "allow-choose-release",

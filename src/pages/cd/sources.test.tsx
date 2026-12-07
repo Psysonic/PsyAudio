@@ -6,10 +6,19 @@ vi.mock("../../ipc/cd", async (original) => ({
   ...(await original<typeof import("../../ipc/cd")>()),
   lookupDisc: vi.fn(() => Promise.resolve()),
   searchDiscogs: vi.fn(),
+  chooseRelease: vi.fn(() => Promise.resolve(null)),
+  openDiscogsRelease: vi.fn(() => Promise.resolve()),
 }));
 
 import type { Settings } from "../../ipc/bindings/Settings";
-import { type DiscMetaView, lookupDisc, searchDiscogs } from "../../ipc/cd";
+import {
+  chooseRelease,
+  type DiscMetaView,
+  type DiscogsHit,
+  lookupDisc,
+  openDiscogsRelease,
+  searchDiscogs,
+} from "../../ipc/cd";
 import { emptyMeta, useCd } from "../../store/cd";
 import { useSettings } from "../../store/settings";
 import { useUi } from "../../store/ui";
@@ -30,6 +39,25 @@ function release(source: string, album: string): DiscMetaView {
     label: "",
     release_id: null,
     tracks: [{ title: "One", artist: "Band", isrc: "" }],
+  };
+}
+
+function hit(
+  album: string,
+  tracks: [string, number | null][],
+  meta: DiscMetaView | null,
+): DiscogsHit {
+  return {
+    url: `https://www.discogs.com/release/${album.length}`,
+    artist: "Band",
+    album,
+    year: "2001",
+    country: "Germany",
+    format: "CD",
+    label: "Label",
+    catalog: "LBL 1",
+    tracks: tracks.map(([title, seconds]) => ({ title, seconds })),
+    meta,
   };
 }
 
@@ -99,13 +127,22 @@ describe("track info from several sources", () => {
     expect(vi.mocked(lookupDisc).mock.calls[0]?.[3].order[0]).toBe("gnudb");
   });
 
-  it("Search Discogs by hand, with a token only", async () => {
+  it("Search Discogs by hand lists the releases; the chosen one's tracks stand beside the disc's", async () => {
     const { unmount } = render(<DiscHeader />);
     expect(screen.queryByRole("button", { name: "Search Discogs …" })).toBeNull();
     unmount();
     load({ discogs_token: "token" });
     useCd.setState({ meta: { ...emptyMeta(), artist: "Band", album: "Album" } });
-    vi.mocked(searchDiscogs).mockResolvedValue([release("Discogs", "Album (Remaster)")]);
+    const fits = hit("Album (Remaster)", [["One", 181]], release("Discogs", "Album (Remaster)"));
+    const other = hit(
+      "Album (Deluxe)",
+      [
+        ["One", 181],
+        ["Two", null],
+      ],
+      null,
+    );
+    vi.mocked(searchDiscogs).mockResolvedValue({ disc: [180], hits: [fits, other] });
     render(<DiscHeader />);
     fireEvent.click(screen.getByRole("button", { name: "Search Discogs …" }));
     expect(within(screen.getByRole("dialog")).getByLabelText("Artist")).toHaveValue("Band");
@@ -113,20 +150,51 @@ describe("track info from several sources", () => {
       fireEvent.click(screen.getByRole("button", { name: "Search" }));
     });
     expect(searchDiscogs).toHaveBeenCalledWith("G", "Band", "Album", "", "token");
+    const dialog = screen.getByRole("dialog", { name: "Discogs results" });
+    expect(
+      within(dialog).getByText("Band · Album · Matches: 2 · Tracks on this disc: 1"),
+    ).toBeInTheDocument();
+    const [first, second] = within(dialog).getAllByRole("option");
+    expect(first).toHaveAttribute("aria-selected", "true");
+    expect(within(dialog).getByLabelText("Length fits")).toBeInTheDocument();
+    expect(within(dialog).getByText("3:01")).toBeInTheDocument();
+
+    // another edition: listed, its tracks shown, but not taken
+    fireEvent.click(second);
+    expect(within(dialog).getByRole("status")).toHaveTextContent(
+      "This release has 2 tracks, the disc has 1. It is probably another edition.",
+    );
+    expect(within(dialog).getByRole("button", { name: "Use this release" })).toBeDisabled();
+    fireEvent.keyDown(second, { key: "Enter" });
+    expect(screen.getByRole("dialog", { name: "Discogs results" })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open on Discogs" }));
+    expect(openDiscogsRelease).toHaveBeenCalledWith(other.url);
+
+    fireEvent.click(first);
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Use this release" }));
+    });
     expect(useCd.getState().meta.album).toBe("Album (Remaster)");
+    expect(useCd.getState().candidates).toHaveLength(1);
+    expect(chooseRelease).toHaveBeenCalledWith("G", null);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Discogs: 1 match")).toBeInTheDocument();
   });
 
-  it("Search Discogs by a pasted address; vinyl and cassette matches say so", async () => {
+  it("Search Discogs by a pasted address; a double click takes it, vinyl says so", async () => {
     load({ discogs_token: "token" });
     useCd.setState({ meta: { ...emptyMeta(), artist: "Various", album: "Jazz Christmas" } });
     const vinyl = { ...release("Discogs", "The Best Of"), format: "Vinyl" };
-    vi.mocked(searchDiscogs).mockResolvedValue([release("Discogs", "Jazz Christmas"), vinyl]);
+    vi.mocked(searchDiscogs).mockResolvedValue({
+      disc: [180],
+      hits: [
+        hit("Jazz Christmas", [["One", 180]], release("Discogs", "Jazz Christmas")),
+        hit("The Best Of", [["One", 180]], vinyl),
+      ],
+    });
     render(<DiscHeader />);
     fireEvent.click(screen.getByRole("button", { name: "Search Discogs …" }));
-    const dialog = screen.getByRole("dialog");
-    const field = within(dialog).getByLabelText("Discogs address or number");
+    const field = within(screen.getByRole("dialog")).getByLabelText("Discogs address or number");
     expect(field).toHaveAccessibleDescription(
       "A release or master page from discogs.com. The address wins over the name.",
     );
@@ -136,12 +204,47 @@ describe("track info from several sources", () => {
       fireEvent.click(screen.getByRole("button", { name: "Search" }));
     });
     expect(searchDiscogs).toHaveBeenCalledWith("G", "Various", "Jazz Christmas", address, "token");
+    await act(async () => {
+      fireEvent.doubleClick(screen.getAllByRole("option")[0]);
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(
       screen.getByRole("option", { name: "Band – The Best Of (2001) · Vinyl" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("option", { name: "Band – Jazz Christmas (2001)" }),
     ).toBeInTheDocument();
+  });
+
+  it("a failed or empty Discogs search says why in the window, which stays open", async () => {
+    load({ discogs_token: "token" });
+    useCd.setState({ meta: { ...emptyMeta(), artist: "Band", album: "Album" } });
+    vi.mocked(searchDiscogs).mockRejectedValue("Discogs does not know this address");
+    render(<DiscHeader />);
+    fireEvent.click(screen.getByRole("button", { name: "Search Discogs …" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Discogs does not know this address");
+    expect(screen.getByRole("dialog", { name: "Search Discogs" })).toBeInTheDocument();
+    expect(useCd.getState().lookup).toBe("idle");
+
+    vi.mocked(searchDiscogs).mockResolvedValue({ disc: [180], hits: [] });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Nothing found on Discogs.");
+
+    // Back from the results leads to the search as it was
+    vi.mocked(searchDiscogs).mockResolvedValue({
+      disc: [180],
+      hits: [hit("Album", [["One", 180]], null)],
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(within(screen.getByRole("dialog")).getByLabelText("Album")).toHaveValue("Album");
   });
 
   it("a source left out for lack of an address or token says so and leads to the settings", () => {

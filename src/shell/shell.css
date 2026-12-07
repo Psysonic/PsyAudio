@@ -206,11 +206,14 @@
 }
 
 /* buttons */
+/* every kind of button has the same box (--btn-height); primary and the others differ only in
+   colour, so buttons in a row stay even */
 .btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  height: 32px;
+  height: var(--btn-height);
   padding: 0 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -230,7 +233,6 @@
   cursor: default;
 }
 .btn.primary {
-  height: 38px;
   padding: 0 20px;
   border-color: var(--accent);
   background: var(--accent);
