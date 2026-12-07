@@ -11,9 +11,10 @@ export function today(now: Date): string {
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
 }
 
-/** Whether the start should look for a new version: switched on, not yet today. */
-export function dueAtStart(u: UpdateSettings, now: Date): boolean {
-  return u.auto_check && u.last_check !== today(now);
+/** Whether the start should look for a new version: at every start while it is switched on.
+ * `now` stays for callers; the day of the last look is only shown, it does not hold a start back. */
+export function dueAtStart(u: UpdateSettings, _now: Date): boolean {
+  return u.auto_check;
 }
 
 /** A rip (on any drive) or a conversion is running: nothing is installed until it is over. */
@@ -32,8 +33,8 @@ async function look(): Promise<boolean> {
   return true;
 }
 
-/** At the start, at most once a day: a newer version that was not skipped opens the dialog.
- * Without internet or on any failure it stays silent and tries again the next day. */
+/** At every start: a newer version that was not skipped opens the dialog.
+ * Without internet or on any failure it stays silent and tries again at the next start. */
 export async function checkAtStart(now = new Date()): Promise<void> {
   const u = useSettings.getState().settings?.update;
   if (!u || !dueAtStart(u, now)) return;

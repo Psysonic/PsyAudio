@@ -386,7 +386,7 @@
  "Load profile …": "プロファイルを読み込む …",
  "Location": "場所",
  "Log": "ログ",
- "Look for new versions at the start (at most once a day)": "起動時に新しいバージョンを確認する（1 日 1 回まで）",
+ "Look for new versions at every start": "起動するたびに新しいバージョンを確認する",
  "Look up track info": "トラック情報を検索",
  "Looking up track info…": "トラック情報を検索中…",
  "Looking …": "確認中 …",

@@ -395,7 +395,7 @@
  "Load profile …": "Profiel laden …",
  "Location": "Locatie",
  "Log": "Logboek",
- "Look for new versions at the start (at most once a day)": "Bij het starten naar nieuwe versies zoeken (hoogstens één keer per dag)",
+ "Look for new versions at every start": "Bij elke start naar nieuwe versies zoeken",
  "Look up track info": "Trackinfo opzoeken",
  "Looking up track info…": "Trackinfo opzoeken…",
  "Looking …": "Zoeken …",

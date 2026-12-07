@@ -395,7 +395,7 @@
  "Load profile …": "Φόρτωση προφίλ …",
  "Location": "Θέση",
  "Log": "Αρχείο καταγραφής",
- "Look for new versions at the start (at most once a day)": "Αναζήτηση νέων εκδόσεων κατά την εκκίνηση (το πολύ μία φορά την ημέρα)",
+ "Look for new versions at every start": "Αναζήτηση νέων εκδόσεων σε κάθε εκκίνηση",
  "Look up track info": "Αναζήτηση πληροφοριών κομματιών",
  "Looking up track info…": "Αναζήτηση πληροφοριών κομματιών…",
  "Looking …": "Αναζήτηση …",

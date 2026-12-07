@@ -386,7 +386,7 @@
  "Load profile …": "载入配置文件 …",
  "Location": "位置",
  "Log": "日志",
- "Look for new versions at the start (at most once a day)": "启动时检查新版本（每天最多一次）",
+ "Look for new versions at every start": "每次启动时检查新版本",
  "Look up track info": "查询音轨信息",
  "Looking up track info…": "正在查询音轨信息…",
  "Looking …": "正在检查 …",
