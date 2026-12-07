@@ -45,6 +45,12 @@ DefaultDirName={localappdata}\{#AppName}
 DisableDirPage=auto
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+; Inno Setup 6.4 turns on Windows' RedirectionGuard for the setup, and PsyAudio started by it (after
+; installing, after an in-app update) inherits it: a music folder that is a junction then fails
+; with os error 448. The setup runs without elevation, so the guard protects nothing here.
+#if Ver >= EncodeVer(6, 4, 0)
+RedirectionGuard=no
+#endif
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile=..\LICENSE
@@ -86,7 +92,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 #ifdef Sign
 Source: "{#SourceDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion sign
-Source: "{#SourceDir}\*"; Excludes: "\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; FFmpeg and the encoder programs (mac, mpcenc, sox) are signed as well
+Source: "{#SourceDir}\ffmpeg\*.exe"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion sign
+Source: "{#SourceDir}\*"; Excludes: "\{#AppExe},\ffmpeg\*.exe"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 #else
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif

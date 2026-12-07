@@ -209,13 +209,13 @@ export function DiscHeader() {
               className="dd sm"
               aria-label={t("Matches")}
               value={current < 0 ? "" : String(current)}
-              onChange={(e) => chooseCandidate(Number(e.target.value))}
+              onChange={(e) => void chooseCandidate(Number(e.target.value))}
             >
               {current < 0 && <option value="">{matches}</option>}
               {candidates.map((c, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: gnudb and Discogs matches have no id; the list is replaced, never reordered
                 <option key={`${c.release_id ?? ""}-${i}`} value={String(i)}>
-                  {`${c.artist} – ${c.album}${c.year ? ` (${c.year})` : ""}`}
+                  {`${c.artist} – ${c.album}${c.year ? ` (${c.year})` : ""}${c.format ? ` · ${c.format}` : ""}`}
                 </option>
               ))}
             </select>

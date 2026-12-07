@@ -195,6 +195,8 @@ pub struct DiscMeta {
     pub label: String,
     /// The catalog number (Discogs).
     pub catalog: String,
+    /// The medium when it is not a CD (Discogs: "Vinyl", "Cassette"); "" for a CD.
+    pub format: String,
     pub tracks: Vec<(String, String, String)>, // title, artist, isrc
 }
 
@@ -258,6 +260,7 @@ pub fn musicbrainz_lookup(toc: &Toc) -> Result<Vec<DiscMeta>, String> {
             disc_total,
             label: rel["label-info"][0]["label"]["name"].as_str().unwrap_or("").to_string(),
             catalog: rel["label-info"][0]["catalog-number"].as_str().unwrap_or("").to_string(),
+            format: String::new(),
             tracks,
         });
     }

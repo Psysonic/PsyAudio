@@ -153,6 +153,21 @@ pub fn find_tool(configured: &str, name: &str) -> Option<PathBuf> {
     None
 }
 
+/// Where an encoder program that ships with PsyAudio (mac, mpcenc, sox) is found: the settings
+/// path, then the shipped one in `bundled_dir`, then the system as `find_tool` searches it. The
+/// shipped one comes before the system's because it is the version PsyAudio was tested with.
+pub fn find_encoder(configured: &str, name: &str, bundled_dir: Option<&Path>) -> Option<PathBuf> {
+    let configured = configured.trim();
+    if !configured.is_empty() && Path::new(configured).exists() {
+        return Some(PathBuf::from(configured));
+    }
+    let exe = if cfg!(windows) { format!("{name}.exe") } else { name.to_string() };
+    if let Some(p) = bundled_dir.map(|d| d.join(&exe)).filter(|p| p.is_file()) {
+        return Some(p);
+    }
+    find_tool("", name)
+}
+
 /// Where programs live beside `PATH`: a Mac app started from the Finder sees only
 /// `/usr/bin:/bin:/usr/sbin:/sbin`, so Homebrew, MacPorts and `~/.local/bin` are searched too.
 fn extra_tool_dirs() -> Vec<PathBuf> {
@@ -354,6 +369,54 @@ mod tool_dir_tests {
     #[test]
     fn no_extra_dirs_elsewhere() {
         assert!(extra_tool_dirs().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod encoder_tests {
+    use super::*;
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("psyaudio-enc-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn exe(dir: &Path, name: &str) -> PathBuf {
+        let p = dir.join(if cfg!(windows) { format!("{name}.exe") } else { name.to_string() });
+        std::fs::write(&p, b"").unwrap();
+        p
+    }
+
+    #[test]
+    fn the_shipped_encoder_is_found_without_any_setting() {
+        let dir = folder("shipped");
+        let mac = exe(&dir, "psyaudio-test-mac");
+        assert_eq!(find_encoder("", "psyaudio-test-mac", Some(&dir)), Some(mac));
+    }
+
+    #[test]
+    fn a_path_in_the_settings_wins_over_the_shipped_encoder() {
+        let dir = folder("own");
+        exe(&dir, "psyaudio-test-sox");
+        let own = folder("own-pick");
+        let mine = exe(&own, "my-sox");
+        let found = find_encoder(&format!(" {} ", mine.display()), "psyaudio-test-sox", Some(&dir));
+        assert_eq!(found, Some(mine));
+    }
+
+    #[test]
+    fn a_settings_path_that_is_gone_falls_back_to_the_shipped_encoder() {
+        let dir = folder("gone");
+        let mpc = exe(&dir, "psyaudio-test-mpcenc");
+        let found = find_encoder(&dir.join("nothing-here").display().to_string(), "psyaudio-test-mpcenc", Some(&dir));
+        assert_eq!(found, Some(mpc));
+    }
+
+    #[test]
+    fn without_a_shipped_folder_nothing_unknown_is_found() {
+        assert_eq!(find_encoder("", "psyaudio-test-not-installed", None), None);
     }
 }
 

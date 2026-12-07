@@ -5,6 +5,8 @@ export interface Program {
   key: "ffmpeg" | "mac" | "mpcenc" | "sox";
   /** Where it was found; null when missing. */
   found: string | null;
+  /** True for the copy that ships with PsyAudio. */
+  bundled: boolean;
 }
 
 export interface SystemInfo {

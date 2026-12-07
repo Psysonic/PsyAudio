@@ -32,6 +32,7 @@ mod tests {
         let meta = DiscMeta {
             source: "Discogs".into(),
             catalog: "LBL 001".into(),
+            format: "Vinyl".into(),
             release_id: "release-1".into(),
             artist: "Band".into(),
             album: "Album".into(),
@@ -44,7 +45,7 @@ mod tests {
         };
         let back = DiscMetaView::from(&meta).into_meta();
         assert_eq!(back.release_id, "release-1");
-        assert_eq!((back.source.as_str(), back.catalog.as_str()), ("Discogs", "LBL 001"));
+        assert_eq!((back.source.as_str(), back.catalog.as_str(), back.format.as_str()), ("Discogs", "LBL 001", "Vinyl"));
         assert_eq!(back.tracks, meta.tracks);
         assert_eq!((back.disc, back.disc_total), (1, 2));
     }
@@ -86,6 +87,23 @@ mod tests {
         let now = cd.generation;
         cd.set_cover(now, vec![4]);
         assert_eq!(cd.cover.as_deref(), Some(&[4u8][..]));
+    }
+
+    #[test]
+    fn the_chosen_match_brings_its_own_cover() {
+        let mut cd = DiscState::default();
+        cd.new_disc(Some('G'), None);
+        let g = cd.generation;
+        cd.set_cover(g, vec![1]);
+        assert!(cd.replace_cover(g, Some(vec![2])));
+        assert_eq!(cd.rip_cover(), Some(vec![2]), "the rip takes the chosen release's cover");
+        cd.set_cover(g, vec![1]);
+        assert_eq!(cd.rip_cover(), Some(vec![2]), "the first match's cover arriving late must not win");
+        assert!(cd.replace_cover(g, None));
+        assert_eq!(cd.rip_cover(), None, "a release without a cover must not keep the first match's");
+        cd.new_disc(Some('G'), None);
+        assert!(!cd.replace_cover(g, Some(vec![3])), "an answer for the disc before is dropped");
+        assert_eq!(cd.rip_cover(), None);
     }
 
     #[test]
@@ -188,6 +206,8 @@ pub struct DiscState {
     ctdb_pending: bool,
     /// The cover MusicBrainz found.
     cover: Option<Vec<u8>>,
+    /// A match was chosen by hand: the lookup's late answer (the first match's cover) is dropped.
+    chosen: bool,
     /// Whether the rip takes that one, a picture chosen by hand, or none.
     choice: cover::Choice,
 }
@@ -200,9 +220,20 @@ impl DiscState {
 
     /// The cover found by a lookup started for disc `generation`.
     fn set_cover(&mut self, generation: u64, cover: Vec<u8>) {
-        if generation == self.generation {
+        if generation == self.generation && !self.chosen {
             self.cover = Some(cover);
         }
+    }
+
+    /// The cover of the match chosen by hand for disc `generation`; None when that release has
+    /// none, so the first match's cover does not go out under another album's name.
+    fn replace_cover(&mut self, generation: u64, cover: Option<Vec<u8>>) -> bool {
+        if generation != self.generation {
+            return false;
+        }
+        self.cover = cover;
+        self.chosen = true;
+        true
     }
 
     /// The cover the rip writes.
@@ -298,6 +329,9 @@ pub struct DiscMetaView {
     label: String,
     #[serde(default)]
     catalog: String,
+    /// The medium when it is not a CD ("Vinyl", "Cassette"; Discogs); "" for a CD.
+    #[serde(default)]
+    format: String,
     release_id: Option<String>,
     tracks: Vec<TrackMeta>,
 }
@@ -314,6 +348,7 @@ impl From<&DiscMeta> for DiscMetaView {
             disc_total: m.disc_total,
             label: m.label.clone(),
             catalog: m.catalog.clone(),
+            format: m.format.clone(),
             release_id: (!m.release_id.is_empty()).then(|| m.release_id.clone()),
             tracks: m.tracks.iter().map(|(title, artist, isrc)| TrackMeta { title: title.clone(), artist: artist.clone(), isrc: isrc.clone() }).collect(),
         }
@@ -333,6 +368,7 @@ impl DiscMetaView {
             disc_total: self.disc_total.max(1),
             label: self.label,
             catalog: self.catalog,
+            format: self.format,
             tracks: self.tracks.into_iter().map(|tr| (tr.title, tr.artist, tr.isrc)).collect(),
         }
     }
@@ -384,6 +420,22 @@ pub fn set_own_cover(app: AppHandle, drive: String, path: String) -> Result<Cove
     let (data, kind) = cover::load(Path::new(&path))?;
     let view = CoverView { mime: kind.mime().into(), data_base64: base64::engine::general_purpose::STANDARD.encode(&data) };
     cd.choice = cover::Choice::Own(data);
+    Ok(view)
+}
+
+/// A match chosen from the list: its own cover from the Cover Art Archive (MusicBrainz releases
+/// only), in place of the first match's. None: that release has no cover.
+#[tauri::command]
+pub async fn choose_release(app: AppHandle, drive: String, release_id: Option<String>) -> Result<Option<CoverView>, String> {
+    let d = drive_char(&drive)?;
+    let generation = app.state::<AppState>().cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).generation;
+    let id = release_id.unwrap_or_default();
+    let cover = tauri::async_runtime::spawn_blocking(move || cdrip::cover_art(&id)).await.map_err(|e| e.to_string())?;
+    let view = cover.as_deref().map(|c| CoverView { mime: image_mime(c).into(), data_base64: base64::engine::general_purpose::STANDARD.encode(c) });
+    let state = app.state::<AppState>();
+    if !state.cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).replace_cover(generation, cover) {
+        return Err(t("Read a CD first").into());
+    }
     Ok(view)
 }
 
@@ -459,13 +511,30 @@ fn ask_source(src: Source, toc: &Toc, s: &SourceSettings, names: &Names) -> Resu
     }
 }
 
-/// "Search Discogs …" by hand for the disc read last: artist and album as typed; the releases
-/// with the disc's number of tracks come back (their lengths may be unknown).
+/// "Search Discogs …" by hand for the disc read last: a pasted address of a release or master
+/// page, else artist and album as typed; the releases with the disc's number of tracks come back
+/// (their lengths may be unknown).
 #[tauri::command]
-pub async fn search_discogs(state: State<'_, AppState>, drive: String, artist: String, album: String, token: String) -> Result<Vec<DiscMetaView>, String> {
+pub async fn search_discogs(
+    state: State<'_, AppState>,
+    drive: String,
+    artist: String,
+    album: String,
+    address: String,
+    token: String,
+) -> Result<Vec<DiscMetaView>, String> {
     let d = drive_char(&drive)?;
     let toc = state.cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).toc.clone().ok_or_else(|| t("Read a CD first").to_string())?;
-    let list = tauri::async_runtime::spawn_blocking(move || discogs::lookup(&toc, &token, &artist, &album, false)).await.map_err(|e| e.to_string())??;
+    let address = match address.trim() {
+        "" => None,
+        text => Some(discogs::parse_address(text).ok_or_else(|| t("This is not a Discogs address").to_string())?),
+    };
+    let list = tauri::async_runtime::spawn_blocking(move || match address {
+        Some(a) => discogs::lookup_address(&toc, &token, a),
+        None => discogs::lookup(&toc, &token, &artist, &album, false),
+    })
+    .await
+    .map_err(|e| e.to_string())??;
     Ok(list.iter().map(DiscMetaView::from).collect())
 }
 
