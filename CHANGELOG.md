@@ -4,6 +4,12 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows, PsyAudio started while the installer is still copying its files (an update, a new install) quits at once instead of starting from half-copied files; the installer starts it when it is done.
+
+## [1.2.0] - 2026-12-07
+
 ### Added
 
 - APE, Musepack and DSD work right after installing, on Windows, macOS and Linux: Monkey's Audio (`mac`), `mpcenc` and SoX (sox_ng) now ship with PsyAudio beside FFmpeg, signed on Windows and macOS. A program set in Settings › Encoder programs still wins; the settings name each shipped one "bundled", and a missing program is named the same way on every system instead of as a Windows file (reported by moldavia on Discord).
@@ -15,7 +21,6 @@ Every version has its own section. The section of a version becomes the text of 
 
 ### Fixed
 
-- On Windows, PsyAudio started while the installer is still copying its files (an update, a new install) quits at once instead of starting from half-copied files; the installer starts it when it is done.
 - Choosing another match on the CD page brings that release's cover; the rip wrote the first match's cover under the chosen album, and a release without a cover kept it too (reported by Lincoln on Discord).
 - PsyAudio started by the new Windows installer (after installing or after an in-app update) can write into a music folder that is a link to another drive (a junction); it stopped with "os error 448".
 
