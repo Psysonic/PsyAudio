@@ -54,6 +54,14 @@ describe("setup", () => {
     expect(firstPage(true)).toBeNull();
   });
 
+  it("the welcome step shows the wordmark with the suite motto, never translated", async () => {
+    await act(() => i18n.changeLanguage("de"));
+    render(<SetupPage />);
+    const mark = screen.getByRole("img", { name: "PsyAudio" });
+    const motto = screen.getByText("Unleash Your Music");
+    expect(mark.compareDocumentPosition(motto) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("skip_moves_to_the_next_step", async () => {
     render(<SetupPage />);
     expect(screen.getByRole("heading", { name: "Language and look" })).toBeInTheDocument();

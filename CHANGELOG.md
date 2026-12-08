@@ -14,6 +14,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 ### Changed
 
+- The suite motto “Unleash Your Music” stands under the wordmark on the welcome step of the setup and above the version in Settings › Updates. It stays in English in every language.
+
 - This release is 1.3.0, not 1.2.1: it brings new features, so the minor version rises.
 - All buttons have the same height; the main button differs only in colour, so a row of buttons is even.
 - PsyAudio looks for a new version at every start instead of at most once a day, so a version released the same day is offered at the next start.

@@ -1,6 +1,8 @@
 import { Check, Disc3, HardDrive, MousePointerClick, Package, Palette } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import wordmarkUrl from "../../assets/wordmark.svg";
+import { PSYAUDIO_MOTTO } from "../../config/brand";
 import { FooterBar } from "../../shell/FooterBar";
 import { PageHeader } from "../../shell/PageHeader";
 import { SourceOrder } from "../../sources/SourcesBox";
@@ -171,6 +173,15 @@ export function SetupPage() {
           <div className="settings-col">
             {step === 1 && (
               <>
+                <div className="setup-brand">
+                  <div
+                    className="wordmark"
+                    role="img"
+                    aria-label="PsyAudio"
+                    style={{ "--wordmark": `url("${wordmarkUrl}")` } as CSSProperties}
+                  />
+                  <p className="motto">{PSYAUDIO_MOTTO}</p>
+                </div>
                 <p className="setup-lead">
                   {t(
                     "Welcome to PsyAudio. PsyAudio converts audio files and rips CDs bit-exactly. Five short steps set everything up; you can skip any step and change it later under “Settings”.",
