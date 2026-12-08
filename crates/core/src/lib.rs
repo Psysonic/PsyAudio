@@ -25,6 +25,7 @@ pub mod setup_guard;
 pub mod sources;
 pub mod tags;
 pub mod timefmt;
+pub mod vinyl;
 pub mod whats_new;
 
 /// How PsyAudio introduces itself to MusicBrainz, the Cover Art Archive and CTDB: name, the
