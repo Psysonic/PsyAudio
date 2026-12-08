@@ -43,6 +43,8 @@ export interface CdState {
   cover: string | null;
   /** A picture chosen by hand (data URL); wins over the one from MusicBrainz. */
   ownCover: string | null;
+  /** Where the own picture comes from when it was not a file, e.g. "COV (Amazon Music)". */
+  ownFrom: string | null;
   /** The cover was removed: the rip writes none, even when MusicBrainz finds one later. */
   coverRemoved: boolean;
   lookup: LookupState;
@@ -86,6 +88,7 @@ export const useCd = create<CdState>(() => ({
   candidates: [],
   cover: null,
   ownCover: null,
+  ownFrom: null,
   coverRemoved: false,
   lookup: "idle",
   lookupError: null,
@@ -118,14 +121,14 @@ export function shownCover(
 /** What "Remove cover" leaves: an own picture gives way to MusicBrainz' one, that one goes entirely. */
 export function afterRemove(
   s: Pick<CdState, "ownCover" | "coverRemoved">,
-): Pick<CdState, "ownCover" | "coverRemoved"> {
+): Pick<CdState, "ownCover" | "ownFrom" | "coverRemoved"> {
   return s.ownCover
-    ? { ownCover: null, coverRemoved: s.coverRemoved }
-    : { ownCover: null, coverRemoved: true };
+    ? { ownCover: null, ownFrom: null, coverRemoved: s.coverRemoved }
+    : { ownCover: null, ownFrom: null, coverRemoved: true };
 }
 
 /** A new disc (or none) starts without a chosen cover. */
-export const noCoverChoice = { ownCover: null, coverRemoved: false } as const;
+export const noCoverChoice = { ownCover: null, ownFrom: null, coverRemoved: false } as const;
 
 /** What belongs to the disc in one drive. */
 export const DISC_KEYS = [
@@ -136,6 +139,7 @@ export const DISC_KEYS = [
   "candidates",
   "cover",
   "ownCover",
+  "ownFrom",
   "coverRemoved",
   "lookup",
   "lookupError",
@@ -157,6 +161,7 @@ export function emptyDisc(): DriveDisc {
     candidates: [],
     cover: null,
     ownCover: null,
+    ownFrom: null,
     coverRemoved: false,
     lookup: "idle",
     lookupError: null,

@@ -39,6 +39,8 @@ const COMMANDS: &[&str] = &[
     "open_discogs_tokens",
     "open_discogs_release",
     "set_own_cover",
+    "pick_cover_on_cov",
+    "cancel_cov",
     "remove_cover",
     "choose_release",
     "eject",

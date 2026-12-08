@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cancel-cov"
+description = "Enables the cancel_cov command without any pre-configured scope."
+commands.allow = ["cancel_cov"]
+
+[[permission]]
+identifier = "deny-cancel-cov"
+description = "Denies the cancel_cov command without any pre-configured scope."
+commands.deny = ["cancel_cov"]

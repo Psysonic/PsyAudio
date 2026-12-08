@@ -10,6 +10,7 @@ import {
   type LookupEvent,
   listDrives,
   lookupDisc,
+  pickCoverOnCov,
   type RipEvent,
   readDisc,
   removeCover as removeCoverIpc,
@@ -361,7 +362,26 @@ export async function takeCoverFile(path: string): Promise<void> {
   if (!drive || !useCd.getState().disc) return;
   try {
     const c = await setOwnCover(drive, path);
-    patchDisc(drive, { ownCover: `data:${c.mime};base64,${c.data_base64}` });
+    patchDisc(drive, { ownCover: `data:${c.mime};base64,${c.data_base64}`, ownFrom: null });
+  } catch (e) {
+    notify(e);
+  }
+}
+
+/** "Choose cover on COV …": the cover the user clicks on COV becomes the disc's cover. Resolves
+ * when it is taken, cancelled or the tab was closed. */
+export async function takeCovCover(): Promise<void> {
+  const drive = shown();
+  const { disc, meta } = useCd.getState();
+  if (!drive || !disc) return;
+  try {
+    const picked = await pickCoverOnCov(drive, meta.artist, meta.album);
+    if (!picked) return;
+    const c = picked.cover;
+    patchDisc(drive, {
+      ownCover: `data:${c.mime};base64,${c.data_base64}`,
+      ownFrom: picked.source ? `COV (${picked.source})` : "COV",
+    });
   } catch (e) {
     notify(e);
   }

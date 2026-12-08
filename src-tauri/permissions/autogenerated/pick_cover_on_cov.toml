@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pick-cover-on-cov"
+description = "Enables the pick_cover_on_cov command without any pre-configured scope."
+commands.allow = ["pick_cover_on_cov"]
+
+[[permission]]
+identifier = "deny-pick-cover-on-cov"
+description = "Denies the pick_cover_on_cov command without any pre-configured scope."
+commands.deny = ["pick_cover_on_cov"]
