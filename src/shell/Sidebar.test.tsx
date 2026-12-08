@@ -25,6 +25,12 @@ describe("Sidebar", () => {
     );
   });
 
+  it("foot_shows_only_ffmpeg_not_the_version", () => {
+    render(<Sidebar ffmpeg />);
+    expect(screen.getByText("FFmpeg ready")).toBeInTheDocument();
+    expect(screen.queryByText(__APP_VERSION__, { exact: false })).toBeNull();
+  });
+
   it("badge_shows_file_count", () => {
     render(<Sidebar counts={{ convert: 12 }} />);
     expect(screen.getByRole("button", { name: /Convert/ })).toHaveTextContent("12");

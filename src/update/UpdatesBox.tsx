@@ -38,6 +38,7 @@ export function UpdatesBox() {
 
   return (
     <CollapsibleBox id="updates" title={t("Updates")} summary={summary}>
+      <p className="update-version">{t("Version {0}", { 0: __APP_VERSION__ })}</p>
       <Check
         label={t("Look for new versions at every start")}
         checked={u.auto_check}

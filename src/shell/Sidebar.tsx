@@ -14,7 +14,6 @@ import { useTranslation } from "react-i18next";
 import wordmarkUrl from "../assets/wordmark.svg";
 import { useSettings } from "../store/settings";
 import { type Page, useUi } from "../store/ui";
-import { useUpdate } from "../store/update";
 import { NewsHint } from "../whatsnew/NewsHint";
 
 interface Job {
@@ -39,7 +38,6 @@ export function Sidebar({ counts = {}, ffmpeg, jobs = [] }: Props) {
   const setPage = useUi((s) => s.setPage);
   const collapsed = useSettings((s) => s.settings?.ui.sidebar_collapsed ?? false);
   const update = useSettings((s) => s.update);
-  const updateReady = useUpdate((s) => s.offer !== null);
 
   const item = (id: Page, icon: ReactNode, label: string) => {
     const count = counts[id] ?? 0;
@@ -96,13 +94,6 @@ export function Sidebar({ counts = {}, ffmpeg, jobs = [] }: Props) {
             </span>
           </span>
         )}
-        <span className="version nav-label">
-          {updateReady && (
-            <i className="update-dot" title={t("A new version is available")} aria-hidden="true" />
-          )}
-          {__APP_VERSION__}
-          {updateReady && <span className="sr-only">{t("A new version is available")}</span>}
-        </span>
       </div>
       <button
         type="button"

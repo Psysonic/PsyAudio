@@ -15,6 +15,7 @@ Every version has its own section. The section of a version becomes the text of 
 - This release is 1.3.0, not 1.2.1: it brings new features, so the minor version rises.
 - All buttons have the same height; the main button differs only in colour, so a row of buttons is even.
 - PsyAudio looks for a new version at every start instead of at most once a day, so a version released the same day is offered at the next start.
+- The version number moved from the bottom of the sidebar to Settings › Updates ("Version 1.3.0"), as in Psysonic; beside "FFmpeg ready" it looked like FFmpeg's version. A new version is offered by the update dialog at the start, as before; the dot beside the version is gone.
 
 ### Fixed
 
