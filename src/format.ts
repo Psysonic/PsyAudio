@@ -19,6 +19,16 @@ export function fmtSize(bytes: number, lang: string): string {
   return `${num(bytes / 1024, 0)} KB`;
 }
 
+/** A level in dBFS with one decimal and a real minus sign: "−5,8" in German. Silence shows as "−∞". */
+export function fmtDb(db: number, lang: string): string {
+  if (db <= -100) return "−∞";
+  const v = Math.abs(db).toLocaleString(lang || undefined, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  return db < -0.05 ? `−${v}` : v;
+}
+
 /** "FLAC 44,1 kHz/16" or "MP3 320 kbit/s" for the format column. */
 export function fmtFormat(
   path: string,

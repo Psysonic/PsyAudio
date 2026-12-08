@@ -9,18 +9,21 @@ export function Segmented<T extends string | number | boolean>({
   options,
   onChange,
   disabled,
+  hiddenLabel,
 }: {
   label?: string;
   value: T;
   options: [T, string][];
   onChange: (value: T) => void;
   disabled?: boolean;
+  /** Name for the screen reader where no label is shown (a switch in a page header). */
+  hiddenLabel?: string;
 }) {
   const name = useId();
   return (
     <div className="field">
       {label && <span className="lbl">{label}</span>}
-      <div className="seg" role="radiogroup" aria-label={label}>
+      <div className="seg" role="radiogroup" aria-label={label ?? hiddenLabel}>
         {options.map(([v, text]) => (
           <label key={String(v)} className={v === value ? "on" : undefined}>
             <input

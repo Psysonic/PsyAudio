@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- macOS asks before an app may record; this is the reason it shows. -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>PsyAudio records records and tapes from the input you choose.</string>
 	<!-- macOS: PsyAudio appears under "Open With" for audio files and accepts files dropped on its
 	     Dock icon, without ever becoming the default app (rank Alternate). -->
 	<key>CFBundleDocumentTypes</key>

@@ -1,6 +1,7 @@
 import {
   CircleAlert,
   CircleCheck,
+  Disc,
   Disc3,
   Folders,
   Music,
@@ -15,6 +16,9 @@ import wordmarkUrl from "../assets/wordmark.svg";
 import { useSettings } from "../store/settings";
 import { type Page, useUi } from "../store/ui";
 import { NewsHint } from "../whatsnew/NewsHint";
+
+/** Vinyl and cassette is built step by step; until it is complete it shows only in development builds. */
+export const VINYL_READY = import.meta.env.DEV;
 
 interface Job {
   label: string;
@@ -72,6 +76,7 @@ export function Sidebar({ counts = {}, ffmpeg, jobs = [] }: Props) {
       {item("convert", <Music size={17} />, t("Convert"))}
       {item("batch", <Folders size={17} />, t("Batch"))}
       {item("cd", <Disc3 size={17} />, t("CD-Ripper"))}
+      {VINYL_READY && item("vinyl", <Disc size={17} />, t("Vinyl & cassette"))}
       <div className="grow" />
       {jobs.map((j) => (
         <div key={j.label} className="side-job" title={j.label}>

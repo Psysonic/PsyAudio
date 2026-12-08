@@ -10,6 +10,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 - Groundwork for recording vinyl and cassette, not visible yet: a recorded side is split into its tracks. The pauses are found despite crackle and tape hiss; the cuts are chosen so that the track lengths fit the album, allowing for a turntable or deck that runs a little fast or slow, a missing or wrong length, and a quiet spot inside a track. Without an album every clear pause becomes a cut. Tested on artificially aged sides.
 
+- Recording vinyl and cassette, second part, not visible in released builds yet: a side is recorded from an input of the computer (line-in, USB turntable, audio interface) as a 24-bit WAV. A test run sets the level first: two meters with the zones “good”, “loud” and “too loud” in words, the held peak as a number, and clipping said with how often and where. The side ends by itself after the silence that follows the music, and a recording that clipped can be recorded again. A side recorded elsewhere (WAV, FLAC or AIFF) can be taken instead. On macOS PsyAudio asks for the microphone permission.
+
 - "Choose cover on COV …" on the CD page, as in PsyTags: a click or right-click on the cover tile opens a menu with "Choose picture …" and COV (covers.musichoarders.xyz), which searches many shops and services at once. The browser shows COV with the disc's artist and album; a click on a cover takes it, and the caption names where it comes from, e.g. "From COV (Amazon Music)". A cover smaller than 500 × 500 or not a JPEG or PNG is refused on COV's page. COV is only ever asked by this click, never during a lookup.
 
 ### Changed

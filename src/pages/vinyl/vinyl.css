@@ -1,0 +1,218 @@
+/* vinyl and cassette: the steps of a side, the level meter, the recording */
+.flow {
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.flow ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.flow li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.flow li.done {
+  color: var(--positive);
+}
+.flow li.now {
+  background: var(--accent-dim);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.flow .flow-sep {
+  margin-left: 2px;
+  color: var(--text-muted);
+}
+.vinyl-content {
+  display: flex;
+  flex-direction: column;
+}
+.vinyl-stage {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 24px;
+}
+.vinyl-text {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1 1 280px;
+  max-width: 360px;
+}
+.vinyl-text.wide {
+  max-width: 560px;
+}
+.vinyl-text h2 {
+  margin: 0;
+  font: 600 22px / 1.2 var(--font-display);
+}
+.vinyl-text p {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+.vinyl-text .vinyl-sub {
+  color: var(--text-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.vinyl-text .vinyl-time {
+  font: 500 40px / 1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.vinyl-facts {
+  font-variant-numeric: tabular-nums;
+}
+.vinyl-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.vinyl-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+.vinyl-note.bad {
+  background: var(--bad-bg);
+  color: var(--bad-text);
+}
+.vinyl-note.bad svg {
+  color: var(--danger);
+}
+.vinyl-problem {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 16px 28px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bad-bg);
+  color: var(--bad-text);
+  line-height: 1.5;
+}
+.vinyl-problem svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+.vinyl-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.vinyl-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.vinyl-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.vinyl-panel > .btn {
+  align-self: flex-start;
+}
+
+/* the level meter: two upright bars, ticks on the left, zone words on the right */
+.lvl {
+  --lvl-h: 300px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.lvl-ticks,
+.lvl-zones {
+  position: relative;
+  height: var(--lvl-h);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.lvl-ticks {
+  width: 30px;
+  font-family: var(--font-mono);
+}
+.lvl-ticks span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+}
+.lvl-zones {
+  width: 64px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.lvl-zones span {
+  position: absolute;
+  left: 0;
+  transform: translateY(50%);
+  white-space: nowrap;
+}
+.lvl-ch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.lvl-bar {
+  position: relative;
+  width: 44px;
+  height: var(--lvl-h);
+  border-radius: 6px;
+  background: var(--bg-field);
+  overflow: hidden;
+}
+.lvl-fill {
+  position: absolute;
+  inset: auto 0 0;
+  background:
+    linear-gradient(
+      0deg,
+      var(--meter-good) 0 var(--lvl-loud),
+      var(--meter-loud) var(--lvl-loud) var(--lvl-over),
+      var(--meter-over) var(--lvl-over)
+    )
+    bottom / 100% var(--lvl-h) no-repeat;
+}
+.lvl-hold {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--text-primary);
+}
+.lvl-num {
+  font: 500 20px / 1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.lvl-unit {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lvl-fill {
+    transition: height 60ms linear;
+  }
+}
