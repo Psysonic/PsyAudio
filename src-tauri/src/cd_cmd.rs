@@ -638,8 +638,10 @@ pub struct HitView {
     label: String,
     catalog: String,
     tracks: Vec<HitTrack>,
-    /// The track info for the disc; null when the number of tracks does not fit.
+    /// The track info for the disc; null when the release has no tracks.
     meta: Option<DiscMetaView>,
+    /// Whether its number of tracks fits the disc; if not, `meta` takes its tracks in order.
+    fits: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -660,7 +662,8 @@ impl From<&discogs::Hit> for HitView {
             label: h.label.clone(),
             catalog: h.catalog.clone(),
             tracks: h.tracks.iter().map(|(title, seconds)| HitTrack { title: title.clone(), seconds: *seconds }).collect(),
-            meta: h.meta.as_ref().map(DiscMetaView::from),
+            meta: h.meta.as_ref().or(h.in_order.as_ref()).map(DiscMetaView::from),
+            fits: h.meta.is_some(),
         }
     }
 }
