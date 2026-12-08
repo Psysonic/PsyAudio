@@ -156,6 +156,8 @@ pub fn run() {
             cd_cmd::open_discogs_tokens,
             cd_cmd::open_discogs_release,
             cd_cmd::set_own_cover,
+            cd_cmd::pick_cover_on_cov,
+            cd_cmd::cancel_cov,
             cd_cmd::remove_cover,
             cd_cmd::choose_release,
             cd_cmd::eject,

@@ -50,6 +50,8 @@
     "allow-open-discogs-tokens",
     "allow-open-discogs-release",
     "allow-set-own-cover",
+    "allow-pick-cover-on-cov",
+    "allow-cancel-cov",
     "allow-remove-cover",
     "allow-choose-release",
     "allow-eject",

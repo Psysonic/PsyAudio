@@ -630,3 +630,68 @@
   gap: 4px;
   align-self: flex-start;
 }
+
+/* the cover tile's menu: a picture file, or a cover picked on COV */
+.cover-menu {
+  position: fixed;
+  z-index: 20;
+  min-width: 200px;
+  padding: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+}
+.cover-menu [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cover-menu [role="menuitem"]:hover,
+.cover-menu [role="menuitem"]:focus-visible {
+  background: var(--bg-hover);
+  outline: none;
+}
+.menu-sep {
+  height: 1px;
+  margin: 4px 2px;
+  border: 0;
+  background: var(--border);
+}
+
+/* "Choose cover on COV": waiting while the browser shows COV */
+.cov-wait {
+  width: min(440px, 100%);
+}
+.prog.waiting {
+  width: 100%;
+}
+.prog.waiting > i {
+  width: 35%;
+  animation: cov-wait 1.6s ease-in-out infinite;
+}
+@keyframes cov-wait {
+  from {
+    left: -35%;
+  }
+  to {
+    left: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prog.waiting > i {
+    width: 100%;
+    opacity: 0.5;
+    animation: none;
+  }
+}

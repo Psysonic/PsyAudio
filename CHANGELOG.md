@@ -8,6 +8,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 - "Search Discogs …" shows what it found in a results window, as in PsyTags: every release with year, country, format and track count, and for the chosen one its tracks beside the disc's lengths. "Use this release" (or a double click) takes its track info; a release with another number of tracks is listed with the reason instead of left out, and "Open on Discogs" shows its page (reported by Lincoln on Discord).
 
+- "Choose cover on COV …" on the CD page, as in PsyTags: a click or right-click on the cover tile opens a menu with "Choose picture …" and COV (covers.musichoarders.xyz), which searches many shops and services at once. The browser shows COV with the disc's artist and album; a click on a cover takes it, and the caption names where it comes from, e.g. "From COV (Amazon Music)". A cover smaller than 500 × 500 or not a JPEG or PNG is refused on COV's page. COV is only ever asked by this click, never during a lookup.
+
 ### Changed
 
 - All buttons have the same height; the main button differs only in colour, so a row of buttons is even.

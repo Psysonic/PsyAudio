@@ -184,6 +184,27 @@ export function setOwnCover(drive: string, path: string): Promise<CoverView> {
   return invoke<CoverView>("set_own_cover", { drive, path });
 }
 
+/** A cover picked on COV, and where COV found it ("Amazon Music"; empty if it does not say). */
+export interface CovPicked {
+  cover: CoverView;
+  source: string;
+}
+
+/** "Choose cover on COV …": opens COV in the browser and waits for the cover clicked there; null
+ * when the user cancelled or closed the tab. */
+export function pickCoverOnCov(
+  drive: string,
+  artist: string,
+  album: string,
+): Promise<CovPicked | null> {
+  return invoke<CovPicked | null>("pick_cover_on_cov", { drive, artist, album });
+}
+
+/** Ends a waiting "Choose cover on COV …". */
+export function cancelCov(): Promise<void> {
+  return invoke<void>("cancel_cov");
+}
+
 /** A match chosen from the list: the cover of that release (MusicBrainz only), null when it has none. */
 export function chooseRelease(drive: string, releaseId: string | null): Promise<CoverView | null> {
   return invoke<CoverView | null>("choose_release", { drive, releaseId });

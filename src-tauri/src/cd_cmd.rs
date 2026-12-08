@@ -437,6 +437,72 @@ pub fn set_own_cover(app: AppHandle, drive: String, path: String) -> Result<Cove
     Ok(view)
 }
 
+/// "Choose cover on COV …" is waiting; `cancel_cov` ends it.
+static COV_CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A cover picked on COV, and where COV found it ("Amazon Music"; empty if it does not say).
+#[derive(Serialize)]
+pub struct CovPicked {
+    cover: CoverView,
+    source: String,
+}
+
+/// "Choose cover on COV …": opens COV in the browser with the disc's artist and album and waits
+/// for the cover the user clicks there; it becomes the disc's cover like a picture chosen by hand.
+/// None: the user cancelled or closed the tab. Never part of an automatic run (COV's rules).
+#[tauri::command]
+pub async fn pick_cover_on_cov(app: AppHandle, drive: String, artist: String, album: String) -> Result<Option<CovPicked>, String> {
+    use psyaudio_core::cov;
+    use std::sync::atomic::Ordering;
+    let d = drive_char(&drive)?;
+    let generation = {
+        let state = app.state::<AppState>();
+        let mut all = state.cd.lock().unwrap_or_else(|e| e.into_inner());
+        let cd = all.disc(d);
+        if cd.toc.is_none() {
+            return Err(t("Read a CD first").into());
+        }
+        cd.generation
+    };
+    COV_CANCEL.store(false, Ordering::Relaxed);
+    let bridge = cov::Bridge::start(Box::new(cov::fetch_cover)).map_err(|e| e.to_string())?;
+    let text = psyaudio_core::i18n::tf(t("PsyAudio: a click on a cover takes it for “{0}”"), &[("0", album.trim().to_string())]);
+    psyaudio_core::audio::open_url(&cov::site_url(&artist, &album, bridge.port(), &text))?;
+    let app2 = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        while !COV_CANCEL.load(Ordering::Relaxed) && !bridge.tab_closed() {
+            let Some(pick) = bridge.next_pick(std::time::Duration::from_millis(100)) else { continue };
+            if let Some(why) = cov::refusal(&pick.data) {
+                pick.reply(Some(why));
+                continue;
+            }
+            let state = app2.state::<AppState>();
+            let mut all = state.cd.lock().unwrap_or_else(|e| e.into_inner());
+            let cd = all.disc(d);
+            if cd.generation != generation {
+                pick.reply(Some(t("Read a CD first").into()));
+                return Err(t("Read a CD first").to_string());
+            }
+            let view = CoverView { mime: image_mime(&pick.data).into(), data_base64: base64::engine::general_purpose::STANDARD.encode(&pick.data) };
+            cd.choice = cover::Choice::Own(pick.data.clone());
+            drop(all);
+            pick.reply(None);
+            // let the answer reach the site before the lifeline closes its tab
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            return Ok(Some(CovPicked { cover: view, source: pick.source.clone() }));
+        }
+        Ok(None)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Ends a waiting "Choose cover on COV …"; the cover stays as it was.
+#[tauri::command]
+pub fn cancel_cov() {
+    COV_CANCEL.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// A match chosen from the list: its own cover from the Cover Art Archive (MusicBrainz releases
 /// only), in place of the first match's. None: that release has no cover.
 #[tauri::command]
