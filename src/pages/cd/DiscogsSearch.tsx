@@ -12,7 +12,8 @@ const TOLERANCE_S = 3;
 /** "Search Discogs …", as in PsyTags: first artist and album (filled in from the page) or the
  * address of a release or master page, then the releases found in a list. A click shows a
  * release's tracks beside the disc's lengths; "Use this release" (or a double click, or Enter)
- * takes its track info. A release with another number of tracks is listed, but not taken. */
+ * takes its track info. A release with another number of tracks is marked; taken all the same,
+ * its titles go onto the disc in order. */
 export function DiscogsSearch({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const meta = useCd((s) => s.meta);
@@ -207,7 +208,7 @@ function Results({
               role="option"
               aria-selected={i === index}
               tabIndex={i === index ? 0 : -1}
-              className={`discogs-row${h.meta ? "" : " off"}`}
+              className={`discogs-row${h.fits ? "" : " off"}`}
               onClick={() => setIndex(i)}
               onDoubleClick={() => onTake(h)}
               onKeyDown={(e) => {
@@ -237,7 +238,7 @@ function Results({
               <span>{h.country}</span>
               <span>{h.format}</span>
               <span className="num">
-                {h.meta ? h.tracks.length : <span className="chip warn">{h.tracks.length}</span>}
+                {h.fits ? h.tracks.length : <span className="chip warn">{h.tracks.length}</span>}
               </span>
             </div>
           ))}
@@ -281,14 +282,15 @@ function Preview({ hit, disc }: { hit: DiscogsHit; disc: number[] }) {
         <h3>{hit.album}</h3>
         <p className="muted">{facts.filter(Boolean).join(" · ")}</p>
       </header>
-      {!hit.meta && (
+      {!hit.fits && (
         <p className="discogs-note" role="status">
           <TriangleAlert size={14} aria-hidden="true" />
           <span>
             {t("This release has {0} tracks, the disc has {1}. It is probably another edition.", {
               0: String(hit.tracks.length),
               1: String(disc.length),
-            })}
+            })}{" "}
+            {t("“Use this release” takes its titles in order; check them in the track list.")}
           </span>
         </p>
       )}

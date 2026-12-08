@@ -46,6 +46,7 @@ function hit(
   album: string,
   tracks: [string, number | null][],
   meta: DiscMetaView | null,
+  fits = meta !== null,
 ): DiscogsHit {
   return {
     url: `https://www.discogs.com/release/${album.length}`,
@@ -58,6 +59,7 @@ function hit(
     catalog: "LBL 1",
     tracks: tracks.map(([title, seconds]) => ({ title, seconds })),
     meta,
+    fits,
   };
 }
 
@@ -134,13 +136,21 @@ describe("track info from several sources", () => {
     load({ discogs_token: "token" });
     useCd.setState({ meta: { ...emptyMeta(), artist: "Band", album: "Album" } });
     const fits = hit("Album (Remaster)", [["One", 181]], release("Discogs", "Album (Remaster)"));
+    const deluxe = {
+      ...release("Discogs", "Album (Deluxe)"),
+      tracks: [
+        { title: "One", artist: "Band", isrc: "" },
+        { title: "Two", artist: "Band", isrc: "" },
+      ],
+    };
     const other = hit(
       "Album (Deluxe)",
       [
         ["One", 181],
         ["Two", null],
       ],
-      null,
+      deluxe,
+      false,
     );
     vi.mocked(searchDiscogs).mockResolvedValue({ disc: [180], hits: [fits, other] });
     render(<DiscHeader />);
@@ -159,14 +169,13 @@ describe("track info from several sources", () => {
     expect(within(dialog).getByLabelText("Length fits")).toBeInTheDocument();
     expect(within(dialog).getByText("3:01")).toBeInTheDocument();
 
-    // another edition: listed, its tracks shown, but not taken
+    // another edition: listed and marked, its tracks shown, and it can be taken all the same
     fireEvent.click(second);
     expect(within(dialog).getByRole("status")).toHaveTextContent(
-      "This release has 2 tracks, the disc has 1. It is probably another edition.",
+      "This release has 2 tracks, the disc has 1. It is probably another edition. " +
+        "“Use this release” takes its titles in order; check them in the track list.",
     );
-    expect(within(dialog).getByRole("button", { name: "Use this release" })).toBeDisabled();
-    fireEvent.keyDown(second, { key: "Enter" });
-    expect(screen.getByRole("dialog", { name: "Discogs results" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Use this release" })).toBeEnabled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Open on Discogs" }));
     expect(openDiscogsRelease).toHaveBeenCalledWith(other.url);
 
@@ -179,6 +188,48 @@ describe("track info from several sources", () => {
     expect(chooseRelease).toHaveBeenCalledWith("G", null);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("Discogs: 1 match")).toBeInTheDocument();
+  });
+
+  it("another edition with one track more is taken in order and joins the matches", async () => {
+    load({ discogs_token: "token" });
+    useCd.setState({ meta: { ...emptyMeta(), artist: "Band", album: "Album" } });
+    const tape = {
+      ...release("Discogs", "Album"),
+      format: "Cassette",
+      tracks: [
+        { title: "One", artist: "Band", isrc: "" },
+        { title: "Two", artist: "Band", isrc: "" },
+      ],
+    };
+    vi.mocked(searchDiscogs).mockResolvedValue({
+      disc: [180],
+      hits: [
+        hit(
+          "Album",
+          [
+            ["One", null],
+            ["Two", null],
+          ],
+          tape,
+          false,
+        ),
+      ],
+    });
+    render(<DiscHeader />);
+    fireEvent.click(screen.getByRole("button", { name: "Search Discogs …" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Search" }));
+    });
+    await act(async () => {
+      fireEvent.keyDown(
+        within(screen.getByRole("dialog", { name: "Discogs results" })).getByRole("option"),
+        { key: "Enter" },
+      );
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // the disc has one track: it gets the first title of the release
+    expect(useCd.getState().meta.tracks.map((t) => t.title)).toEqual(["One"]);
+    expect(useCd.getState().candidates).toEqual([tape]);
   });
 
   it("Search Discogs by a pasted address; a double click takes it, vinyl says so", async () => {

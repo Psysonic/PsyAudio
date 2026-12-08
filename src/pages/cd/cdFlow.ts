@@ -210,10 +210,11 @@ export async function discogsSearch(
 }
 
 /** A release taken in the results window: the fitting releases become the matches, the taken
- * one is shown (and brings no cover from Discogs, as when it is chosen from the list). */
+ * one is shown (and brings no cover from Discogs, as when it is chosen from the list). Another
+ * edition taken all the same joins the matches too, its tracks in order. */
 export async function takeDiscogs(hits: DiscogsHit[], taken: DiscogsHit, drive = shown()) {
   if (!drive || !taken.meta) return;
-  const candidates = hits.flatMap((h) => (h.meta ? [h.meta] : []));
+  const candidates = hits.flatMap((h) => (h.meta && (h.fits || h === taken) ? [h.meta] : []));
   patchDisc(drive, { candidates, lookup: "done", lookupError: null });
   await chooseCandidate(candidates.indexOf(taken.meta));
 }

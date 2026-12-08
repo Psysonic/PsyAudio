@@ -964,5 +964,6 @@
   "one": "Βρέθηκε {n} αρχείο",
   "other": "Βρέθηκαν {n} αρχεία"
  },
+ "“Use this release” takes its titles in order; check them in the track list.": "Η «Χρήση αυτής της κυκλοφορίας» παίρνει τους τίτλους με τη σειρά· ελέγξτε τους στη λίστα κομματιών.",
  "−60 dB suits most recordings; for noisy records a little higher, about −45 dB.": "Τα −60 dB ταιριάζουν στις περισσότερες ηχογραφήσεις· για δίσκους με θόρυβο λίγο υψηλότερα, περίπου −45 dB."
 }
