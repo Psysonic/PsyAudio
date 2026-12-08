@@ -21,7 +21,6 @@
  "A conversion is already running – wait for it or cancel it": "すでに変換を実行中です。終わるまで待つかキャンセルしてください",
  "A folder.jpg or cover.jpg in the source folder is copied to the output folder; an image already there is kept.": "元フォルダーの folder.jpg または cover.jpg を出力フォルダーにコピーします。すでにある画像はそのまま残します。",
  "A marked track counts as an error in the list and the log.": "マークしたトラックはリストとログでエラーとして扱われます。",
- "A new version is available": "新しいバージョンがあります",
  "A profile keeps the format, its settings and the effects.": "プロファイルは形式とその設定、エフェクトを保存します。",
  "A release or master page from discogs.com. The address wins over the name.": "discogs.com のリリースまたはマスターのページ。名前よりアドレスが優先されます。",
  "A rip is already running – wait or cancel it first": "すでにリッピングを実行中です。先に待つかキャンセルしてください",

@@ -121,6 +121,11 @@ describe("updates box", () => {
     expect(useUpdate.getState().open).toBe(true);
   });
 
+  it("names the installed version", () => {
+    render(<UpdatesBox />);
+    expect(screen.getByText(`Version ${__APP_VERSION__}`)).toBeInTheDocument();
+  });
+
   it("the last look is a date in the reader's language", () => {
     expect(lastCheckText("", "en")).toBe("");
     expect(lastCheckText("2026-12-06", "en")).toBe("Dec 6, 2026");
