@@ -16,6 +16,7 @@ Every version has its own section. The section of a version becomes the text of 
 ### Fixed
 
 - A Discogs search by hand that finds nothing or fails says why in its window, which stays open; before, it closed and only "Track info not reachable" was left, the reason hidden in a tooltip. A release whose track lengths differ a little from the disc is no longer left out of that search (reported by Lincoln on Discord).
+- Two discs of one album ripped at once (in two drives, with "Rip all" or one after the other) go into the same album folder instead of "Album" and "Album (2)". Only a rip that would write a file of the same name (the same disc twice, or a naming scheme without the disc number) still gets a folder of its own; with several discs the log and CUE file carry the disc number, "Album (CD 2).log" (reported by Lincoln on Discord).
 - On Windows, PsyAudio started while the installer is still copying its files (an update, a new install) quits at once instead of starting from half-copied files; the installer starts it when it is done.
 
 ## [1.2.0] - 2026-12-07
