@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vinyl-inputs"
+description = "Enables the vinyl_inputs command without any pre-configured scope."
+commands.allow = ["vinyl_inputs"]
+
+[[permission]]
+identifier = "deny-vinyl-inputs"
+description = "Denies the vinyl_inputs command without any pre-configured scope."
+commands.deny = ["vinyl_inputs"]

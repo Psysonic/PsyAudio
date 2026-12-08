@@ -43,6 +43,10 @@
   --positive: var(--ctp-green);
   --warning: var(--ctp-yellow);
   --danger: var(--ctp-red);
+  /* level meter zones: they also differ in lightness, the words beside them name them */
+  --meter-good: var(--ctp-green);
+  --meter-loud: var(--ctp-yellow);
+  --meter-over: var(--ctp-red);
   --ok-bg: #2a3b32;
   --ok-text: #a6e3a1;
   --bad-bg: #4b2c36;

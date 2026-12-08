@@ -3,9 +3,16 @@
 //! [`gaps`] finds the pauses of a side from its levels, robust against crackle and tape hiss;
 //! [`align`] chooses among them the cuts that fit the track lengths of the album, or takes the
 //! pauses alone when no lengths are known.
+//!
+//! [`capture`] records a side from an input of the computer, with [`meter`] for the level and
+//! [`raw`] for the file; [`side`] takes a file recorded elsewhere instead.
 
 pub mod align;
+pub mod capture;
 pub mod gaps;
+pub mod meter;
+pub mod raw;
+pub mod side;
 
 #[cfg(test)]
 pub(crate) mod fixtures;

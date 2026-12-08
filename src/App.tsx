@@ -14,6 +14,7 @@ import { ConvertPage } from "./pages/convert/ConvertPage";
 import { OverwriteQuestion } from "./pages/convert/OverwriteQuestion";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { firstPage, SetupPage } from "./pages/setup/SetupPage";
+import { VinylPage } from "./pages/vinyl/VinylPage";
 import { CloseDialog } from "./shell/CloseDialog";
 import { Sidebar } from "./shell/Sidebar";
 import { Toast } from "./shell/Toast";
@@ -153,6 +154,7 @@ export function App() {
     convert: <ConvertPage />,
     batch: <BatchPage />,
     cd: <CdPage />,
+    vinyl: <VinylPage />,
     settings: <SettingsPage />,
     setup: <SetupPage />,
     whatsnew: <WhatsNewPage />,

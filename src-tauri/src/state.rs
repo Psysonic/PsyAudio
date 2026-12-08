@@ -72,4 +72,6 @@ pub struct AppState {
     pub closing: AtomicBool,
     /// The disc read last and what the lookups found.
     pub cd: Mutex<crate::cd_cmd::CdState>,
+    /// The vinyl recording or test run in progress.
+    pub vinyl: crate::vinyl_cmd::VinylState,
 }
