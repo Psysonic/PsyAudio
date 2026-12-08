@@ -253,12 +253,12 @@ pub struct Settings {
     pub sources: SourceSettings,
 }
 
-/// Looking for new versions (at the start, at most once a day) and showing what is new after one.
+/// Looking for new versions (at every start) and showing what is new after one.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct UpdateSettings {
-    /// Look at the start (at most once a day).
+    /// Look at every start.
     pub auto_check: bool,
     /// The day of the last look, "YYYY-MM-DD" ("" for never).
     pub last_check: String,

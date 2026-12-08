@@ -221,21 +221,45 @@ pub(crate) fn rip_buffer(stored: Option<u32>, ask: impl FnOnce() -> Option<u32>)
     ask()
 }
 
-/// Rip the chosen tracks one after another, check them against the CUETools database and encode each.
-/// Claims the album folder of the first track for this rip; when another running rip holds it,
+/// Claims the album folder of the first track for this rip. Rips of other discs of the album
+/// share it; when a running rip writes a file of the same name there (the same disc twice),
 /// `plan` writes into the rip's own folder instead. The claim lasts until it is dropped.
 pub fn claim_album_folder(plan: &mut Plan, tracks: &[(usize, u8, Tags)]) -> Option<rip_folder::FolderClaim> {
     let codec = *plan.outputs().first()?;
     let (_, number, tg) = tracks.first()?;
-    let src = PathBuf::from(format!("Track{number:02}.wav"));
-    let wanted = plan.destination(&src, None, tg, &crate::tags::Info::default(), codec, None).parent()?.to_path_buf();
-    let claim = rip_folder::claim(&wanted);
+    let at = |n: u8, tg: &Tags, codec| {
+        let src = PathBuf::from(format!("Track{n:02}.wav"));
+        plan.destination(&src, None, tg, &crate::tags::Info::default(), codec, None)
+    };
+    let wanted = at(*number, tg, codec).parent()?.to_path_buf();
+    let files: Vec<String> = tracks
+        .iter()
+        .flat_map(|(_, n, tg)| plan.outputs().iter().map(move |&c| (n, tg, c)).collect::<Vec<_>>())
+        .filter_map(|(n, tg, c)| {
+            let path = at(*n, tg, c);
+            let name = path.strip_prefix(&wanted).ok()?;
+            Some(name.to_string_lossy().into_owned())
+        })
+        .collect();
+    let claim = rip_folder::claim(&wanted, &files);
     if claim.folder() != wanted {
         plan.folder_swap = Some((wanted, claim.folder().to_path_buf()));
     }
     Some(claim)
 }
 
+/// The name of the log and the CUE file: the album, and with several discs the disc's number,
+/// so that the discs of one album sharing a folder each keep their own.
+fn side_file_base(meta: &DiscMeta) -> String {
+    let album = if meta.album.trim().is_empty() { "CD".to_string() } else { naming::clean_value(&meta.album) };
+    if meta.disc_total > 1 && meta.disc > 0 {
+        format!("{album} (CD {})", meta.disc)
+    } else {
+        album
+    }
+}
+
+/// Rip the chosen tracks one after another, check them against the CUETools database and encode each.
 pub fn rip_thread(c: RipContext, tracks: Vec<(usize, u8, Tags)>, cancel: Arc<AtomicBool>, tx: Sender<RipMsg>) {
     let RipContext { letter, toc, mut plan, rs, ctdb: db, cover, first_audio, last_audio, meta } = c;
     // the drive's measured offset; until it has one, the single offset of earlier versions
@@ -380,7 +404,7 @@ pub fn rip_thread(c: RipContext, tracks: Vec<(usize, u8, Tags)>, cancel: Arc<Ato
     }
     let folder = outputs.first().and_then(|o| o.1.parent().map(|p| p.to_path_buf()));
     if let Some(folder) = &folder {
-        let base = if meta.album.trim().is_empty() { "CD".to_string() } else { naming::clean_value(&meta.album) };
+        let base = side_file_base(&meta);
         if rs.write_log {
             log.push(String::new());
             log.push(crate::i18n::tf(
@@ -540,8 +564,32 @@ mod album_folder_tests {
     }
 
     fn tracks(album: &str) -> Vec<(usize, u8, Tags)> {
-        let meta = DiscMeta { artist: "Band".into(), album: album.into(), disc: 1, disc_total: 1, ..Default::default() };
+        disc_tracks(album, 1, 1)
+    }
+
+    fn disc_tracks(album: &str, disc: u32, disc_total: u32) -> Vec<(usize, u8, Tags)> {
+        let meta = DiscMeta { artist: "Band".into(), album: album.into(), disc, disc_total, ..Default::default() };
         vec![(0, 1, cdrip::tags_for_track(&meta, 1, 2, "First Song", "Band"))]
+    }
+
+    #[test]
+    fn two_discs_of_one_album_ripped_at_once_share_its_folder() {
+        let out = std::env::temp_dir().join(format!("psyaudio-albumfolder3-{}", std::process::id()));
+        let (one, two) = (disc_tracks("Album", 1, 2), disc_tracks("Album", 2, 2));
+        let (mut p1, mut p2) = (plan(&out), plan(&out));
+        let a = claim_album_folder(&mut p1, &one).unwrap();
+        let b = claim_album_folder(&mut p2, &two).unwrap();
+        assert_eq!(a.folder(), b.folder(), "both discs go into the album folder");
+        assert!(p1.folder_swap.is_none() && p2.folder_swap.is_none());
+        drop((a, b));
+    }
+
+    #[test]
+    fn each_disc_of_an_album_keeps_its_own_log_and_cue() {
+        let meta = |disc, disc_total| DiscMeta { album: "Album".into(), disc, disc_total, ..Default::default() };
+        assert_eq!(side_file_base(&meta(1, 1)), "Album");
+        assert_eq!(side_file_base(&meta(2, 2)), "Album (CD 2)");
+        assert_eq!(side_file_base(&DiscMeta::default()), "CD");
     }
 
     fn folder_of(plan: &Plan, tracks: &[(usize, u8, Tags)]) -> PathBuf {

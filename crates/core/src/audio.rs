@@ -75,6 +75,33 @@ pub fn open_external(target: &std::ffi::OsStr) -> Result<(), String> {
     Ok(())
 }
 
+/// Opens a web address in the default browser. On Windows through the shell (`ShellExecuteW`):
+/// Explorer takes an address with a query (`?a=b&c=d`) for something of its own and opens itself.
+pub fn open_url(url: &str) -> Result<(), String> {
+    if !url.starts_with("https://") {
+        return Err(format!("not a web address: {url}"));
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+        let (verb, file) = (wide("open"), wide(url));
+        // SAFETY: both strings are NUL-terminated and live until the call returns
+        let r = unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), file.as_ptr(), std::ptr::null(), std::ptr::null(), SW_SHOWNORMAL) };
+        // per the documentation, a value above 32 is success
+        if r as isize > 32 {
+            Ok(())
+        } else {
+            Err(format!("the browser could not be started ({})", r as isize))
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        open_external(url.as_ref())
+    }
+}
+
 /// Interleaved floating point audio in the range -1..1.
 #[derive(Clone, Debug, Default)]
 pub struct Audio {
@@ -369,6 +396,16 @@ mod tool_dir_tests {
     #[test]
     fn no_extra_dirs_elsewhere() {
         assert!(extra_tool_dirs().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod open_url_tests {
+    #[test]
+    fn only_web_addresses_open_in_the_browser() {
+        for no in ["C:\\Windows", "file:///C:/x", "http://example.com", "javascript:alert(1)"] {
+            assert!(super::open_url(no).is_err(), "{no}");
+        }
     }
 }
 

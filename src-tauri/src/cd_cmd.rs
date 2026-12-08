@@ -24,6 +24,20 @@ use tauri::{AppHandle, Manager, State};
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_release_pages_of_discogs_open() {
+        assert!(super::is_release_page("https://www.discogs.com/release/16058744"));
+        for no in [
+            "https://www.discogs.com/release/",
+            "https://www.discogs.com/release/1?x",
+            "https://evil.example/release/1",
+            "file:///c:/x",
+            "https://www.discogs.com/release/1/../../x",
+        ] {
+            assert!(!super::is_release_page(no), "{no}");
+        }
+    }
+
     use super::*;
     use psyaudio_core::cdrip::TocTrack;
 
@@ -423,6 +437,72 @@ pub fn set_own_cover(app: AppHandle, drive: String, path: String) -> Result<Cove
     Ok(view)
 }
 
+/// "Choose cover on COV …" is waiting; `cancel_cov` ends it.
+static COV_CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A cover picked on COV, and where COV found it ("Amazon Music"; empty if it does not say).
+#[derive(Serialize)]
+pub struct CovPicked {
+    cover: CoverView,
+    source: String,
+}
+
+/// "Choose cover on COV …": opens COV in the browser with the disc's artist and album and waits
+/// for the cover the user clicks there; it becomes the disc's cover like a picture chosen by hand.
+/// None: the user cancelled or closed the tab. Never part of an automatic run (COV's rules).
+#[tauri::command]
+pub async fn pick_cover_on_cov(app: AppHandle, drive: String, artist: String, album: String) -> Result<Option<CovPicked>, String> {
+    use psyaudio_core::cov;
+    use std::sync::atomic::Ordering;
+    let d = drive_char(&drive)?;
+    let generation = {
+        let state = app.state::<AppState>();
+        let mut all = state.cd.lock().unwrap_or_else(|e| e.into_inner());
+        let cd = all.disc(d);
+        if cd.toc.is_none() {
+            return Err(t("Read a CD first").into());
+        }
+        cd.generation
+    };
+    COV_CANCEL.store(false, Ordering::Relaxed);
+    let bridge = cov::Bridge::start(Box::new(cov::fetch_cover)).map_err(|e| e.to_string())?;
+    let text = psyaudio_core::i18n::tf(t("PsyAudio: a click on a cover takes it for “{0}”"), &[("0", album.trim().to_string())]);
+    psyaudio_core::audio::open_url(&cov::site_url(&artist, &album, bridge.port(), &text))?;
+    let app2 = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        while !COV_CANCEL.load(Ordering::Relaxed) && !bridge.tab_closed() {
+            let Some(pick) = bridge.next_pick(std::time::Duration::from_millis(100)) else { continue };
+            if let Some(why) = cov::refusal(&pick.data) {
+                pick.reply(Some(why));
+                continue;
+            }
+            let state = app2.state::<AppState>();
+            let mut all = state.cd.lock().unwrap_or_else(|e| e.into_inner());
+            let cd = all.disc(d);
+            if cd.generation != generation {
+                pick.reply(Some(t("Read a CD first").into()));
+                return Err(t("Read a CD first").to_string());
+            }
+            let view = CoverView { mime: image_mime(&pick.data).into(), data_base64: base64::engine::general_purpose::STANDARD.encode(&pick.data) };
+            cd.choice = cover::Choice::Own(pick.data.clone());
+            drop(all);
+            pick.reply(None);
+            // let the answer reach the site before the lifeline closes its tab
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            return Ok(Some(CovPicked { cover: view, source: pick.source.clone() }));
+        }
+        Ok(None)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Ends a waiting "Choose cover on COV …"; the cover stays as it was.
+#[tauri::command]
+pub fn cancel_cov() {
+    COV_CANCEL.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// A match chosen from the list: its own cover from the Cover Art Archive (MusicBrainz releases
 /// only), in place of the first match's. None: that release has no cover.
 #[tauri::command]
@@ -522,20 +602,81 @@ pub async fn search_discogs(
     album: String,
     address: String,
     token: String,
-) -> Result<Vec<DiscMetaView>, String> {
+) -> Result<DiscogsResults, String> {
     let d = drive_char(&drive)?;
     let toc = state.cd.lock().unwrap_or_else(|e| e.into_inner()).disc(d).toc.clone().ok_or_else(|| t("Read a CD first").to_string())?;
     let address = match address.trim() {
         "" => None,
         text => Some(discogs::parse_address(text).ok_or_else(|| t("This is not a Discogs address").to_string())?),
     };
-    let list = tauri::async_runtime::spawn_blocking(move || match address {
-        Some(a) => discogs::lookup_address(&toc, &token, a),
-        None => discogs::lookup(&toc, &token, &artist, &album, false),
+    let disc = discogs::disc_lengths(&toc);
+    let hits = tauri::async_runtime::spawn_blocking(move || match address {
+        Some(a) => discogs::search_address(&toc, &token, a),
+        None => discogs::search(&toc, &token, &artist, &album),
     })
     .await
     .map_err(|e| e.to_string())??;
-    Ok(list.iter().map(DiscMetaView::from).collect())
+    Ok(DiscogsResults { disc, hits: hits.iter().map(HitView::from).collect() })
+}
+
+/// What "Search Discogs …" found: the disc's track lengths and the releases.
+#[derive(Clone, Debug, Serialize)]
+pub struct DiscogsResults {
+    disc: Vec<i64>,
+    hits: Vec<HitView>,
+}
+
+/// One release of the results window.
+#[derive(Clone, Debug, Serialize)]
+pub struct HitView {
+    url: String,
+    artist: String,
+    album: String,
+    year: String,
+    country: String,
+    format: String,
+    label: String,
+    catalog: String,
+    tracks: Vec<HitTrack>,
+    /// The track info for the disc; null when the number of tracks does not fit.
+    meta: Option<DiscMetaView>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct HitTrack {
+    title: String,
+    seconds: Option<i64>,
+}
+
+impl From<&discogs::Hit> for HitView {
+    fn from(h: &discogs::Hit) -> Self {
+        HitView {
+            url: format!("https://www.discogs.com/release/{}", h.id),
+            artist: h.artist.clone(),
+            album: h.album.clone(),
+            year: h.year.clone(),
+            country: h.country.clone(),
+            format: h.format.clone(),
+            label: h.label.clone(),
+            catalog: h.catalog.clone(),
+            tracks: h.tracks.iter().map(|(title, seconds)| HitTrack { title: title.clone(), seconds: *seconds }).collect(),
+            meta: h.meta.as_ref().map(DiscMetaView::from),
+        }
+    }
+}
+
+/// "https://www.discogs.com/release/<number>", as [`HitView`] makes it, and nothing else.
+fn is_release_page(url: &str) -> bool {
+    url.strip_prefix("https://www.discogs.com/release/").is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// Opens a release's page on discogs.com in the browser; only pages there.
+#[tauri::command]
+pub fn open_discogs_release(url: String) -> Result<(), String> {
+    if !is_release_page(&url) {
+        return Err(t("This is not a Discogs address").into());
+    }
+    psyaudio_core::audio::open_external(url.as_ref())
 }
 
 /// Opens Discogs' page for personal tokens in the browser; only that page.

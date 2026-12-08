@@ -51,11 +51,11 @@ beforeEach(() => {
 });
 
 describe("when to look", () => {
-  it("looks once a day, and not when switched off", () => {
+  it("looks at every start, even after a look today, and not when switched off", () => {
     expect(today(day)).toBe("2026-12-06");
     const u = { auto_check: true, last_check: "", skipped: "" };
     expect(dueAtStart(u, day)).toBe(true);
-    expect(dueAtStart({ ...u, last_check: "2026-12-06" }, day)).toBe(false);
+    expect(dueAtStart({ ...u, last_check: "2026-12-06" }, day)).toBe(true);
     expect(dueAtStart({ ...u, last_check: "2026-12-05" }, day)).toBe(true);
     expect(dueAtStart({ ...u, auto_check: false }, day)).toBe(false);
   });
@@ -67,7 +67,7 @@ describe("when to look", () => {
     expect(useSettings.getState().settings?.update.last_check).toBe(today(new Date()));
   });
 
-  it("the start stays quiet for a skipped version, offline, and after today's look", async () => {
+  it("the start stays quiet for a skipped version and offline, and looks again after today's look", async () => {
     load({ skipped: "1.1.0" });
     vi.mocked(findUpdate).mockResolvedValue(offer);
     await checkAtStart(day);
@@ -80,8 +80,10 @@ describe("when to look", () => {
 
     load({ last_check: "2026-12-06" });
     vi.mocked(findUpdate).mockClear();
+    vi.mocked(findUpdate).mockResolvedValue(offer);
     await checkAtStart(day);
-    expect(findUpdate).not.toHaveBeenCalled();
+    expect(findUpdate).toHaveBeenCalledTimes(1);
+    expect(useUpdate.getState().open).toBe(true);
   });
 
   it("check now offers even a skipped version and says when all is current", async () => {

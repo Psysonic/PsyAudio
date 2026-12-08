@@ -77,6 +77,11 @@ pub fn run() {
     linux_webkit::apply();
 
     let args: Vec<OsString> = std::env::args_os().collect();
+    // the Windows installer is still copying the files: quit before loading anything; it starts
+    // PsyAudio itself when it is done
+    if psyaudio_core::setup_guard::must_quit(&args) {
+        return;
+    }
     let demo = state::Demo::from_args(&args);
     let state = AppState { demo: demo.clone(), ..AppState::default() };
     if let Ok(mut f) = state.startup_files.lock() {
@@ -149,7 +154,10 @@ pub fn run() {
             cd_cmd::search_discogs,
             cd_cmd::verify_discogs_token,
             cd_cmd::open_discogs_tokens,
+            cd_cmd::open_discogs_release,
             cd_cmd::set_own_cover,
+            cd_cmd::pick_cover_on_cov,
+            cd_cmd::cancel_cov,
             cd_cmd::remove_cover,
             cd_cmd::choose_release,
             cd_cmd::eject,

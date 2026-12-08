@@ -117,16 +117,45 @@ export function lookupDisc(
   return invoke<void>("lookup_disc", { drive, musicbrainz, ctdb, sources, on });
 }
 
-/** "Search Discogs …" by hand: a pasted release or master address, else artist and album; the
- * releases with the disc's number of tracks. */
+/** One release found on Discogs, as the results window lists it. */
+export interface DiscogsHit {
+  /** Its page on discogs.com. */
+  url: string;
+  artist: string;
+  album: string;
+  year: string;
+  country: string;
+  /** "CD", "2×CD + DVD", "Vinyl"; "" when Discogs names none. */
+  format: string;
+  label: string;
+  catalog: string;
+  /** The tracks of the medium closest to the disc; seconds null when Discogs has no length. */
+  tracks: { title: string; seconds: number | null }[];
+  /** The track info for the disc; null when the number of tracks does not fit. */
+  meta: DiscMetaView | null;
+}
+
+export interface DiscogsResults {
+  /** The lengths of the disc's tracks in seconds. */
+  disc: number[];
+  hits: DiscogsHit[];
+}
+
+/** "Search Discogs …" by hand: a pasted release or master address, else artist and album;
+ * every release found, the ones that fit the disc first. */
 export function searchDiscogs(
   drive: string,
   artist: string,
   album: string,
   address: string,
   token: string,
-): Promise<DiscMetaView[]> {
-  return invoke<DiscMetaView[]>("search_discogs", { drive, artist, album, address, token });
+): Promise<DiscogsResults> {
+  return invoke<DiscogsResults>("search_discogs", { drive, artist, album, address, token });
+}
+
+/** Opens a release's page on discogs.com. */
+export function openDiscogsRelease(url: string): Promise<void> {
+  return invoke<void>("open_discogs_release", { url });
 }
 
 /** Opens Discogs' page where an account makes its personal token. */
@@ -153,6 +182,27 @@ export interface CoverView {
 /** Uses the picture at `path` as the disc's cover instead of the one from MusicBrainz. */
 export function setOwnCover(drive: string, path: string): Promise<CoverView> {
   return invoke<CoverView>("set_own_cover", { drive, path });
+}
+
+/** A cover picked on COV, and where COV found it ("Amazon Music"; empty if it does not say). */
+export interface CovPicked {
+  cover: CoverView;
+  source: string;
+}
+
+/** "Choose cover on COV …": opens COV in the browser and waits for the cover clicked there; null
+ * when the user cancelled or closed the tab. */
+export function pickCoverOnCov(
+  drive: string,
+  artist: string,
+  album: string,
+): Promise<CovPicked | null> {
+  return invoke<CovPicked | null>("pick_cover_on_cov", { drive, artist, album });
+}
+
+/** Ends a waiting "Choose cover on COV …". */
+export function cancelCov(): Promise<void> {
+  return invoke<void>("cancel_cov");
 }
 
 /** A match chosen from the list: the cover of that release (MusicBrainz only), null when it has none. */

@@ -149,10 +149,8 @@ pub fn fit(release: &Value, lengths: &[i64], strict: bool) -> Option<DiscMeta> {
         if on.len() != lengths.len() {
             continue;
         }
-        let fits = on.iter().zip(lengths).all(|(tr, &len)| match seconds(tr["duration"].as_str().unwrap_or("")) {
-            Some(s) => (s - len).abs() <= TOLERANCE_S,
-            None => !strict,
-        });
+        let fits =
+            !strict || on.iter().zip(lengths).all(|(tr, &len)| seconds(tr["duration"].as_str().unwrap_or("")).is_some_and(|s| (s - len).abs() <= TOLERANCE_S));
         if !fits {
             continue;
         }
@@ -265,24 +263,110 @@ pub fn lookup(toc: &Toc, token: &str, artist: &str, album: &str, strict: bool) -
     Ok(Vec::new())
 }
 
-/// The release behind a pasted address (a master gives its main release), checked against the
-/// disc by its number of tracks.
-pub fn lookup_address(toc: &Toc, token: &str, address: Address) -> Result<Vec<DiscMeta>, String> {
+/// One release of a search by hand, as the results window lists it: what tells editions apart,
+/// the tracks of the medium closest to the disc, and the track info when it fits the disc.
+#[derive(Clone, Debug)]
+pub struct Hit {
+    pub id: u64,
+    pub artist: String,
+    pub album: String,
+    pub year: String,
+    pub country: String,
+    /// The formats as Discogs names them: "CD", "2×CD", "Vinyl"; "" when it has none.
+    pub format: String,
+    pub label: String,
+    pub catalog: String,
+    /// The tracks of the medium closest to the disc: title and length in seconds, if known.
+    pub tracks: Vec<(String, Option<i64>)>,
+    /// The track info for the disc; None when the number of tracks does not fit.
+    pub meta: Option<DiscMeta>,
+}
+
+/// "2×CD + DVD" from a release's formats.
+fn formats(release: &Value) -> String {
+    let Some(list) = release["formats"].as_array() else { return String::new() };
+    list.iter()
+        .filter_map(|f| {
+            let name = f["name"].as_str()?.trim();
+            let qty: u32 = f["qty"].as_str().and_then(|q| q.trim().parse().ok()).unwrap_or(1);
+            Some(if qty > 1 { format!("{qty}×{name}") } else { name.to_string() })
+        })
+        .collect::<Vec<_>>()
+        .join(" + ")
+}
+
+/// A release as a line of the results window, checked against the disc by its number of tracks.
+pub fn hit(id: u64, release: &Value, lengths: &[i64]) -> Hit {
+    let tracks: Vec<&Value> =
+        release["tracklist"].as_array().map(|a| a.iter().filter(|tr| tr["type_"].as_str().unwrap_or("track") == "track").collect()).unwrap_or_default();
+    let numbers: Vec<u32> = tracks.iter().map(|tr| medium(tr["position"].as_str().unwrap_or(""))).collect();
+    let mut media = numbers.clone();
+    media.dedup();
+    let count = |m: u32| numbers.iter().filter(|&&n| n == m).count();
+    let closest = media.iter().copied().min_by_key(|&m| (count(m) as i64 - lengths.len() as i64).abs()).unwrap_or(1);
+    let label = &release["labels"][0];
+    Hit {
+        id,
+        artist: artists(&release["artists"]),
+        album: release["title"].as_str().unwrap_or("").trim().to_string(),
+        year: release["year"].as_u64().filter(|y| *y > 0).map(|y| y.to_string()).unwrap_or_default(),
+        country: release["country"].as_str().unwrap_or("").trim().to_string(),
+        format: formats(release),
+        label: clean_name(label["name"].as_str().unwrap_or("")),
+        catalog: label["catno"].as_str().filter(|c| *c != "none").unwrap_or("").to_string(),
+        tracks: tracks
+            .iter()
+            .zip(&numbers)
+            .filter(|(_, &n)| n == closest)
+            .map(|(tr, _)| (tr["title"].as_str().unwrap_or("").trim().to_string(), seconds(tr["duration"].as_str().unwrap_or(""))))
+            .collect(),
+        meta: fit(release, lengths, false),
+    }
+}
+
+/// Searches Discogs by artist and album for the results window: every release found (CDs first;
+/// the other formats too when no CD fits), the fitting ones first.
+pub fn search(toc: &Toc, token: &str, artist: &str, album: &str) -> Result<Vec<Hit>, String> {
+    if album.trim().is_empty() && artist.trim().is_empty() {
+        return Ok(Vec::new());
+    }
     let mut client = Client::new(token);
+    let lengths = disc_lengths(toc);
+    let mut hits: Vec<Hit> = Vec::new();
+    for cd_only in [true, false] {
+        let mut ids = search_ids(&client.get(&search_url(artist, album, cd_only))?);
+        if ids.is_empty() && !artist.trim().is_empty() && !album.trim().is_empty() {
+            ids = search_ids(&client.get(&search_url("", album, cd_only))?);
+        }
+        let fresh: Vec<u64> = ids.into_iter().filter(|id| hits.iter().all(|h| h.id != *id)).take(MAX_RELEASES).collect();
+        for id in fresh {
+            let release = client.get(&format!("{API}/releases/{id}"))?;
+            if !release.is_null() {
+                hits.push(hit(id, &release, &lengths));
+            }
+        }
+        if hits.iter().any(|h| h.meta.is_some()) {
+            break;
+        }
+    }
+    hits.sort_by_key(|h| h.meta.is_none());
+    Ok(hits)
+}
+
+/// The release behind a pasted address (a master gives its main release), as one line of the
+/// results window, fitting the disc or not.
+pub fn search_address(toc: &Toc, token: &str, address: Address) -> Result<Vec<Hit>, String> {
+    let mut client = Client::new(token);
+    let unknown = || t("Discogs does not know this address").to_string();
     let id = match address {
         Address::Release(id) => id,
-        Address::Master(id) => {
-            client.get(&format!("{API}/masters/{id}"))?["main_release"].as_u64().ok_or_else(|| t("Discogs does not know this address").to_string())?
-        }
+        Address::Master(id) => client.get(&format!("{API}/masters/{id}"))?["main_release"].as_u64().ok_or_else(unknown)?,
     };
     let release = client.get(&format!("{API}/releases/{id}"))?;
     if release.is_null() {
-        return Err(t("Discogs does not know this address").into());
+        return Err(unknown());
     }
-    let lengths = disc_lengths(toc);
-    fit(&release, &lengths, false)
-        .map(|m| vec![m])
-        .ok_or_else(|| crate::i18n::tf(t("This release does not have the disc's {n} tracks"), &[("n", lengths.len().to_string())]))
+    Ok(vec![hit(id, &release, &disc_lengths(toc))])
 }
 
 #[cfg(test)]
@@ -339,6 +423,7 @@ mod tests {
         r["tracklist"][0]["duration"] = json!("");
         assert!(fit(&r, &[246, 178], true).is_none(), "the automatic needs every length");
         assert!(fit(&r, &[246, 178], false).is_some(), "by hand the number of tracks is enough");
+        assert!(fit(&release(), &[300, 100], false).is_some(), "by hand also with other lengths: the window shows them");
     }
 
     #[test]
@@ -385,5 +470,33 @@ mod tests {
         let toc =
             Toc { tracks: vec![TocTrack { number: 1, lba: 0, audio: true }, TocTrack { number: 2, lba: 75 * 245, audio: true }], leadout: 75 * 245 + 75 * 180 };
         assert_eq!(disc_lengths(&toc), [245, 180]);
+    }
+
+    #[test]
+    fn a_hit_tells_editions_apart_and_says_whether_it_fits() {
+        let mut r = release();
+        r["country"] = json!("Germany");
+        r["formats"] = json!([{"name": "CD", "qty": "2"}, {"name": "DVD", "qty": "1"}]);
+        let h = hit(7, &r, &[246, 178]);
+        assert_eq!((h.id, h.country.as_str(), h.format.as_str()), (7, "Germany", "2×CD + DVD"));
+        assert_eq!(
+            (h.artist.as_str(), h.album.as_str(), h.year.as_str(), h.label.as_str(), h.catalog.as_str()),
+            ("Band & Oth.", "Album", "2004", "Label", "LBL 001")
+        );
+        assert_eq!(h.tracks, [("One".to_string(), Some(245)), ("Two".to_string(), Some(180))], "disc 1, without the heading");
+        assert_eq!(h.meta.map(|m| m.disc), Some(1));
+    }
+
+    #[test]
+    fn a_hit_that_does_not_fit_shows_the_closest_medium() {
+        // a disc of one track: disc 2 of the release has one, disc 1 has two
+        let h = hit(1, &release(), &[100]);
+        assert_eq!(h.tracks, [("Three".to_string(), Some(600))]);
+        assert!(h.meta.is_some(), "by hand the number of tracks is enough");
+        let h = hit(1, &release(), &[1, 2, 3, 4, 5]);
+        assert_eq!(h.tracks.len(), 2, "no medium has five tracks: the one closest to it");
+        assert!(h.meta.is_none());
+        let empty = hit(2, &json!({"title": "Album"}), &[100]);
+        assert!(empty.tracks.is_empty() && empty.meta.is_none() && empty.format.is_empty());
     }
 }

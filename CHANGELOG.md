@@ -4,6 +4,26 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-08
+
+### Added
+
+- "Search Discogs …" shows what it found in a results window, as in PsyTags: every release with year, country, format and track count, and for the chosen one its tracks beside the disc's lengths. "Use this release" (or a double click) takes its track info; a release with another number of tracks is listed with the reason instead of left out, and "Open on Discogs" shows its page (reported by Lincoln on Discord).
+
+- "Choose cover on COV …" on the CD page, as in PsyTags: a click or right-click on the cover tile opens a menu with "Choose picture …" and COV (covers.musichoarders.xyz), which searches many shops and services at once. The browser shows COV with the disc's artist and album; a click on a cover takes it, and the caption names where it comes from, e.g. "From COV (Amazon Music)". A cover smaller than 500 × 500 or not a JPEG or PNG is refused on COV's page. COV is only ever asked by this click, never during a lookup.
+
+### Changed
+
+- This release is 1.3.0, not 1.2.1: it brings new features, so the minor version rises.
+- All buttons have the same height; the main button differs only in colour, so a row of buttons is even.
+- PsyAudio looks for a new version at every start instead of at most once a day, so a version released the same day is offered at the next start.
+
+### Fixed
+
+- A Discogs search by hand that finds nothing or fails says why in its window, which stays open; before, it closed and only "Track info not reachable" was left, the reason hidden in a tooltip. A release whose track lengths differ a little from the disc is no longer left out of that search (reported by Lincoln on Discord).
+- Two discs of one album ripped at once (in two drives, with "Rip all" or one after the other) go into the same album folder instead of "Album" and "Album (2)". Only a rip that would write a file of the same name (the same disc twice, or a naming scheme without the disc number) still gets a folder of its own; with several discs the log and CUE file carry the disc number, "Album (CD 2).log" (reported by Lincoln on Discord).
+- On Windows, PsyAudio started while the installer is still copying its files (an update, a new install) quits at once instead of starting from half-copied files; the installer starts it when it is done.
+
 ## [1.2.0] - 2026-12-07
 
 ### Added

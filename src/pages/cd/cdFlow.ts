@@ -4,10 +4,13 @@ import {
   chooseRelease,
   type DiscInfo,
   type DiscMetaView,
+  type DiscogsHit,
+  type DiscogsResults,
   ejectDisc,
   type LookupEvent,
   listDrives,
   lookupDisc,
+  pickCoverOnCov,
   type RipEvent,
   readDisc,
   removeCover as removeCoverIpc,
@@ -194,29 +197,25 @@ export async function askFirst(name: SourceName): Promise<void> {
   await searchInfo(false);
 }
 
-/** "Search Discogs …" by hand: the releases with the disc's number of tracks become the matches. */
+/** "Search Discogs …" by hand: what the results window lists. Errors come as words. */
 export async function discogsSearch(
   artist: string,
   album: string,
   address = "",
   drive = shown(),
-): Promise<boolean> {
-  if (!drive) return false;
+): Promise<DiscogsResults> {
+  if (!drive) throw new Error("no drive");
   const token = useSettings.getState().settings?.sources.discogs_token ?? "";
-  patchDisc(drive, { lookup: "busy" });
-  try {
-    const list = await searchDiscogs(drive, artist, album, address, token);
-    patchDisc(drive, (d) => ({
-      candidates: list,
-      lookup: "done",
-      lookupError: null,
-      meta: list[0] && d.disc ? fitted(list[0], d.disc) : d.meta,
-    }));
-    return true;
-  } catch (e) {
-    patchDisc(drive, { lookup: "failed", lookupError: String(e) });
-    return false;
-  }
+  return searchDiscogs(drive, artist, album, address, token);
+}
+
+/** A release taken in the results window: the fitting releases become the matches, the taken
+ * one is shown (and brings no cover from Discogs, as when it is chosen from the list). */
+export async function takeDiscogs(hits: DiscogsHit[], taken: DiscogsHit, drive = shown()) {
+  if (!drive || !taken.meta) return;
+  const candidates = hits.flatMap((h) => (h.meta ? [h.meta] : []));
+  patchDisc(drive, { candidates, lookup: "done", lookupError: null });
+  await chooseCandidate(candidates.indexOf(taken.meta));
 }
 
 /** Whether a match is the one the page shows. */
@@ -363,7 +362,26 @@ export async function takeCoverFile(path: string): Promise<void> {
   if (!drive || !useCd.getState().disc) return;
   try {
     const c = await setOwnCover(drive, path);
-    patchDisc(drive, { ownCover: `data:${c.mime};base64,${c.data_base64}` });
+    patchDisc(drive, { ownCover: `data:${c.mime};base64,${c.data_base64}`, ownFrom: null });
+  } catch (e) {
+    notify(e);
+  }
+}
+
+/** "Choose cover on COV …": the cover the user clicks on COV becomes the disc's cover. Resolves
+ * when it is taken, cancelled or the tab was closed. */
+export async function takeCovCover(): Promise<void> {
+  const drive = shown();
+  const { disc, meta } = useCd.getState();
+  if (!drive || !disc) return;
+  try {
+    const picked = await pickCoverOnCov(drive, meta.artist, meta.album);
+    if (!picked) return;
+    const c = picked.cover;
+    patchDisc(drive, {
+      ownCover: `data:${c.mime};base64,${c.data_base64}`,
+      ownFrom: picked.source ? `COV (${picked.source})` : "COV",
+    });
   } catch (e) {
     notify(e);
   }
