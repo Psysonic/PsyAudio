@@ -30,3 +30,19 @@
 .setup-sources {
   margin: 16px 0 0;
 }
+/* welcome step: the wordmark with the motto under it, centred over the steps */
+.setup-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0 4px;
+}
+.setup-brand .wordmark {
+  width: 100%;
+  margin: 0;
+  mask-position: center;
+}
+.setup-brand .motto {
+  text-align: center;
+}

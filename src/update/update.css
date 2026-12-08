@@ -65,7 +65,12 @@
     transition: width 0.2s;
   }
 }
-/* settings: the installed version, as in Psysonic's About */
+/* settings: the motto and the installed version as one block, as in Psysonic's About */
+.update-about {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
 .update-version {
   margin: 0;
   font-variant-numeric: tabular-nums;

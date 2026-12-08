@@ -31,6 +31,7 @@
     <img src=".github/psy-suite/psyaudio-light.svg" alt="PsyAudio" width="360">
   </picture>
 </h1>
+<p align="center"><em>Unleash Your Music</em></p>
 
 **A bit-perfect CD ripper, a converter and a batch converter, in one window.**<br>
 For Windows, Linux and macOS.
