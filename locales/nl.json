@@ -907,6 +907,7 @@
  "This computer has {0}; more simultaneous conversions rarely help.": "Deze computer heeft {0}; meer gelijktijdige conversies helpen zelden.",
  "This does not look like an e-mail address yet.": "Dit lijkt nog niet op een e-mailadres.",
  "This file is not a JPEG or PNG picture. Choose a JPEG or PNG file.": "Dit bestand is geen JPEG- of PNG-afbeelding. Kies een JPEG- of PNG-bestand.",
+ "This input runs at {0} kHz, so PsyAudio records at 48 kHz: 96 kHz would only make the file twice as large.": "Deze ingang draait op {0} kHz, dus PsyAudio neemt op met 48 kHz: 96 kHz zou het bestand alleen twee keer zo groot maken.",
  "This is not a Discogs address": "Dit is geen Discogs-adres",
  "This release has {0} tracks, the disc has {1}. It is probably another edition.": "Deze uitgave heeft {0} nummers, de cd heeft er {1}. Waarschijnlijk is het een andere editie.",
  "This side has one track: nothing to cut.": "Deze kant heeft één nummer: niets te knippen.",

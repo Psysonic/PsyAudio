@@ -921,6 +921,7 @@
  "This computer has {0}; more simultaneous conversions rarely help.": "Acest computer are {0}; mai multe conversii simultane ajută rar.",
  "This does not look like an e-mail address yet.": "Aceasta nu arată încă a adresă de e-mail.",
  "This file is not a JPEG or PNG picture. Choose a JPEG or PNG file.": "Acest fișier nu este o imagine JPEG sau PNG. Alege un fișier JPEG sau PNG.",
+ "This input runs at {0} kHz, so PsyAudio records at 48 kHz: 96 kHz would only make the file twice as large.": "Această intrare funcționează la {0} kHz, așa că PsyAudio înregistrează la 48 kHz: 96 kHz ar face doar fișierul de două ori mai mare.",
  "This is not a Discogs address": "Aceasta nu este o adresă Discogs",
  "This release has {0} tracks, the disc has {1}. It is probably another edition.": "Această ediție are {0} piese, discul are {1}. Probabil este altă ediție.",
  "This side has one track: nothing to cut.": "Această față are o singură piesă: nu e nimic de tăiat.",

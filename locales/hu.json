@@ -907,6 +907,7 @@
  "This computer has {0}; more simultaneous conversions rarely help.": "Ebben a számítógépben {0} van; több egyidejű konvertálás ritkán segít.",
  "This does not look like an e-mail address yet.": "Ez még nem úgy néz ki, mint egy e-mail-cím.",
  "This file is not a JPEG or PNG picture. Choose a JPEG or PNG file.": "Ez a fájl nem JPEG vagy PNG kép. Válassz JPEG vagy PNG fájlt.",
+ "This input runs at {0} kHz, so PsyAudio records at 48 kHz: 96 kHz would only make the file twice as large.": "Ez a bemenet {0} kHz-en fut, ezért a PsyAudio 48 kHz-en vesz fel: a 96 kHz csak kétszer akkorává tenné a fájlt.",
  "This is not a Discogs address": "Ez nem Discogs-cím",
  "This release has {0} tracks, the disc has {1}. It is probably another edition.": "Ennek a kiadásnak {0} száma van, a lemeznek {1}. Valószínűleg másik kiadás.",
  "This side has one track: nothing to cut.": "Ezen az oldalon egy szám van: nincs mit vágni.",

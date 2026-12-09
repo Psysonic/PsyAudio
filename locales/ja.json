@@ -893,6 +893,7 @@
  "This computer has {0}; more simultaneous conversions rarely help.": "このコンピューターは {0} です。同時変換数を増やしてもほとんど効果はありません。",
  "This does not look like an e-mail address yet.": "まだメールアドレスの形式ではありません。",
  "This file is not a JPEG or PNG picture. Choose a JPEG or PNG file.": "このファイルは JPEG または PNG 画像ではありません。JPEG か PNG のファイルを選んでください。",
+ "This input runs at {0} kHz, so PsyAudio records at 48 kHz: 96 kHz would only make the file twice as large.": "この入力は {0} kHz で動作しているため、PsyAudio は 48 kHz で録音します。96 kHz にしてもファイルが倍の大きさになるだけです。",
  "This is not a Discogs address": "Discogs のアドレスではありません",
  "This release has {0} tracks, the disc has {1}. It is probably another edition.": "このリリースは {0} 曲、ディスクは {1} 曲です。別のエディションと思われます。",
  "This side has one track: nothing to cut.": "この面は 1 曲だけなので、区切る必要はありません。",

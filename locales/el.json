@@ -907,6 +907,7 @@
  "This computer has {0}; more simultaneous conversions rarely help.": "Αυτός ο υπολογιστής έχει {0}· περισσότερες ταυτόχρονες μετατροπές σπάνια βοηθούν.",
  "This does not look like an e-mail address yet.": "Αυτό δεν μοιάζει ακόμη με διεύθυνση e-mail.",
  "This file is not a JPEG or PNG picture. Choose a JPEG or PNG file.": "Αυτό το αρχείο δεν είναι εικόνα JPEG ή PNG. Επιλέξτε αρχείο JPEG ή PNG.",
+ "This input runs at {0} kHz, so PsyAudio records at 48 kHz: 96 kHz would only make the file twice as large.": "Αυτή η είσοδος λειτουργεί στα {0} kHz, γι' αυτό το PsyAudio ηχογραφεί στα 48 kHz: τα 96 kHz θα έκαναν απλώς το αρχείο διπλάσιο.",
  "This is not a Discogs address": "Αυτή δεν είναι διεύθυνση του Discogs",
  "This release has {0} tracks, the disc has {1}. It is probably another edition.": "Αυτή η κυκλοφορία έχει {0} κομμάτια, ο δίσκος έχει {1}. Πιθανότατα είναι άλλη έκδοση.",
  "This side has one track: nothing to cut.": "Αυτή η πλευρά έχει ένα κομμάτι: δεν υπάρχει κάτι να κοπεί.",
