@@ -388,6 +388,16 @@ where
 mod tests {
     use super::*;
 
+    /// Linux records through PipeWire where it runs (cpal's default host then), with ALSA left
+    /// for systems without it; both must be built in.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_builds_the_pipewire_host_beside_alsa() {
+        let hosts = cpal::available_hosts();
+        assert!(hosts.contains(&cpal::HostId::PipeWire), "{hosts:?}");
+        assert!(hosts.contains(&cpal::HostId::Alsa), "{hosts:?}");
+    }
+
     const fn offer(channels: u16, min_rate: u32, max_rate: u32, format: SampleFormat) -> Offer {
         Offer { channels, min_rate, max_rate, format }
     }
