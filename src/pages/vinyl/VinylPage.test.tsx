@@ -32,6 +32,7 @@ import {
   type Album,
   type SaveEvent,
   type VinylReview,
+  vinylInputs,
   vinylSave,
   vinylSearchAlbum,
   vinylStart,
@@ -65,6 +66,20 @@ describe("vinyl page", () => {
     expect(screen.getByRole("option", { name: "USB Audio CODEC (default)" })).toBeInTheDocument();
     expect(screen.getByText("Record", { selector: "li" })).toHaveAttribute("aria-current", "step");
     expect(screen.getByText("Choose album", { selector: "li" })).toHaveClass("done");
+  });
+
+  it("an input that runs at 48 kHz locks the format to 48 kHz and says why", async () => {
+    vi.mocked(vinylInputs).mockResolvedValueOnce([
+      { id: "in-1", name: "USB Audio CODEC", default: true, native_rate: 48_000 },
+    ]);
+    useVinyl.setState({ rate: 96_000 });
+    await act(async () => {
+      render(<VinylPage />);
+    });
+    expect(screen.getByRole("radio", { name: "24 bit · 48 kHz" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "24 bit · 96 kHz" })).toBeDisabled();
+    expect(screen.getByText(/This input runs at 48 kHz/)).toBeInTheDocument();
+    expect(vi.mocked(vinylStart).mock.calls[0][2]).toBe(48_000);
   });
 
   it("clipping during the test run is said in words, with the count", async () => {

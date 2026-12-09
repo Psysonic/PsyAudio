@@ -6,6 +6,8 @@ export interface VinylInput {
   id: string;
   name: string;
   default: boolean;
+  /** The rate the device itself runs at, if the audio system says. */
+  native_rate: number | null;
 }
 
 /** A recorded side, or one taken from a file. */

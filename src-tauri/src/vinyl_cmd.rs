@@ -65,6 +65,8 @@ pub struct InputView {
     pub id: String,
     pub name: String,
     pub default: bool,
+    /// The rate the device itself runs at, if known.
+    pub native_rate: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -136,7 +138,7 @@ impl From<Done> for VinylEvent {
 #[tauri::command]
 pub fn vinyl_inputs() -> Result<Vec<InputView>, Problem> {
     let list = capture::inputs().map_err(|e| problem(&e))?;
-    Ok(list.into_iter().map(|i| InputView { id: i.id, name: i.name, default: i.default }).collect())
+    Ok(list.into_iter().map(|i| InputView { id: i.id, name: i.name, default: i.default, native_rate: i.native_rate }).collect())
 }
 
 /// Starts the test run (`record` false: level only) or the recording of a side. Levels and the
