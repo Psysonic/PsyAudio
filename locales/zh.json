@@ -892,6 +892,7 @@
  "This computer has {0}; more simultaneous conversions rarely help.": "这台电脑有 {0}；更多的同时转换很少有帮助。",
  "This does not look like an e-mail address yet.": "这看起来还不像电子邮件地址。",
  "This file is not a JPEG or PNG picture. Choose a JPEG or PNG file.": "此文件不是 JPEG 或 PNG 图片。请选择 JPEG 或 PNG 文件。",
+ "This input runs at {0} kHz, so PsyAudio records at 48 kHz: 96 kHz would only make the file twice as large.": "此输入以 {0} kHz 运行，因此 PsyAudio 以 48 kHz 录音：96 kHz 只会让文件大一倍。",
  "This is not a Discogs address": "这不是 Discogs 地址",
  "This release has {0} tracks, the disc has {1}. It is probably another edition.": "此发行版有 {0} 首曲目，光盘有 {1} 首。可能是另一个版本。",
  "This side has one track: nothing to cut.": "此面只有一首曲目：无需分割。",

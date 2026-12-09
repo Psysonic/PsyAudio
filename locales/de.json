@@ -906,6 +906,7 @@
  "This computer has {0}; more simultaneous conversions rarely help.": "Dieser Rechner hat {0}; mehr gleichzeitige Umwandlungen bringen selten etwas.",
  "This does not look like an e-mail address yet.": "Das sieht noch nicht nach einer E-Mail-Adresse aus.",
  "This file is not a JPEG or PNG picture. Choose a JPEG or PNG file.": "Diese Datei ist kein JPEG- oder PNG-Bild. Bitte eine JPEG- oder PNG-Datei wählen.",
+ "This input runs at {0} kHz, so PsyAudio records at 48 kHz: 96 kHz would only make the file twice as large.": "Dieser Eingang läuft mit {0} kHz, darum nimmt PsyAudio mit 48 kHz auf: 96 kHz würden die Datei nur doppelt so groß machen.",
  "This is not a Discogs address": "Das ist keine Discogs-Adresse",
  "This release has {0} tracks, the disc has {1}. It is probably another edition.": "Diese Veröffentlichung hat {0} Titel, die CD hat {1}. Vermutlich ist es eine andere Ausgabe.",
  "This side has one track: nothing to cut.": "Diese Seite hat nur einen Titel: Es gibt nichts zu schneiden.",

@@ -30,7 +30,9 @@ import {
   acceptCuts,
   changeAlbum,
   checkCuts,
+  fitRate,
   loadInputs,
+  nativeRate,
   record,
   recordAgain,
   remember,
@@ -95,6 +97,24 @@ describe("vinyl recording", () => {
       v.strength = "mild";
     });
     expect(useSettings.getState().settings?.vinyl.strength).toBe("mild");
+  });
+
+  it("a device that runs at 48 kHz records at 48 kHz even when 96 kHz is chosen", async () => {
+    expect(fitRate(96_000, 48_000)).toBe(48_000);
+    expect(fitRate(96_000, 44_100)).toBe(48_000);
+    expect(fitRate(96_000, 96_000)).toBe(96_000);
+    expect(fitRate(96_000, null)).toBe(96_000);
+    const inputs = [
+      { id: "in-1", name: "USB", default: true, native_rate: 48_000 },
+      { id: "in-2", name: "Interface", default: false, native_rate: 96_000 },
+    ];
+    expect(nativeRate({ inputs, input: null })).toBe(48_000);
+    expect(nativeRate({ inputs, input: "in-2" })).toBe(96_000);
+    expect(nativeRate({ inputs: null, input: null })).toBeNull();
+    useVinyl.setState({ inputs, input: null, rate: 96_000 });
+    await startLevel();
+    expect(vi.mocked(vinylStart).mock.calls[0][2]).toBe(48_000);
+    expect(useVinyl.getState().rate).toBe(96_000);
   });
 
   it("no input at all is said, not shown as an empty list", async () => {
