@@ -17,6 +17,7 @@ import type { LevelAdvice, VinylProblem } from "../../ipc/vinyl";
 import { FooterBar } from "../../shell/FooterBar";
 import { PageHeader } from "../../shell/PageHeader";
 import { SidePanel } from "../../shell/SidePanel";
+import { useSettings } from "../../store/settings";
 import {
   type LevelState,
   type SideName,
@@ -40,7 +41,9 @@ import {
   loadInputs,
   record,
   recordAgain,
+  remember,
   resetPeaks,
+  restoreChoices,
   sideFromFile,
   startLevel,
   stop,
@@ -300,6 +303,9 @@ function RecordPanel() {
         disabled={recording}
         onChange={(v) => {
           useVinyl.setState({ input: v === "" ? null : v });
+          remember((x) => {
+            x.input = v;
+          });
           restart();
         }}
       />
@@ -322,6 +328,9 @@ function RecordPanel() {
         disabled={recording}
         onChange={(v) => {
           useVinyl.setState({ rate: v });
+          remember((x) => {
+            x.rate = v;
+          });
           restart();
         }}
       />
@@ -371,6 +380,7 @@ export function VinylPage() {
   const { t } = useTranslation();
   const step = useVinyl((s) => s.step);
   const album = useVinyl((s) => s.album);
+  const settingsLoaded = useSettings((s) => s.settings !== null);
   const side = useVinyl((s) => s.side);
   const state = useVinyl((s) => sideState(s, s.side));
   const level = useVinyl((s) => s.level);
@@ -378,6 +388,9 @@ export function VinylPage() {
   const inputs = useVinyl((s) => s.inputs);
 
   // on the recording step the inputs are listed and the test run starts; it stops on leaving
+  useEffect(() => {
+    if (settingsLoaded) restoreChoices();
+  }, [settingsLoaded]);
   useEffect(() => {
     if (step !== "record") return;
     void (async () => {

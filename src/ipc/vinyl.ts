@@ -176,7 +176,9 @@ export function vinylCleanSample(
 }
 
 /** File names number the tracks as on the record (A1, A2) or through the album (01, 02). */
-export type Numbering = "position" | "running";
+export type { Numbering } from "./bindings/Numbering";
+
+import type { Numbering } from "./bindings/Numbering";
 
 export interface SaveAlbum {
   artist: string;

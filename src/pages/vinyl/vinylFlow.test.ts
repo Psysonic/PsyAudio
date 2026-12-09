@@ -33,6 +33,8 @@ import {
   loadInputs,
   record,
   recordAgain,
+  remember,
+  restoreChoices,
   sideFromFile,
   startLevel,
   takeAlbum,
@@ -62,6 +64,37 @@ describe("vinyl recording", () => {
     vi.clearAllMocks();
     useSettings.getState().load({ temp_folder: "" } as unknown as Settings);
     useVinyl.setState(initialVinyl());
+  });
+
+  it("the choices kept in the settings come back once, a vanished input becomes the default", async () => {
+    const vinyl = {
+      input: "in-2",
+      rate: 96_000,
+      strength: "strong",
+      numbering: "running",
+      keep_raw: true,
+    };
+    useSettings.getState().load({ temp_folder: "", vinyl } as unknown as Settings);
+    restoreChoices();
+    const s = useVinyl.getState();
+    expect(s).toMatchObject({
+      input: "in-2",
+      rate: 96_000,
+      numbering: "running",
+      keepRaw: true,
+      restored: true,
+    });
+    expect(s.cleaning.strength).toBe("strong");
+    useVinyl.setState({ rate: 48_000 });
+    restoreChoices();
+    expect(useVinyl.getState().rate).toBe(48_000);
+    vi.mocked(vinylInputs).mockResolvedValue([{ id: "in-1", name: "USB", default: true }]);
+    await loadInputs();
+    expect(useVinyl.getState().input).toBeNull();
+    remember((v) => {
+      v.strength = "mild";
+    });
+    expect(useSettings.getState().settings?.vinyl.strength).toBe("mild");
   });
 
   it("no input at all is said, not shown as an empty list", async () => {

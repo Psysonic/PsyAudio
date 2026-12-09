@@ -2,7 +2,9 @@ import type { Album, CleanSettings, SaveAlbum, SaveTrack, VinylReview } from "..
 import type { SideName } from "../../store/vinyl";
 
 /** How strongly a side is cleaned; "Advanced" sets clicks and hiss on their own. */
-export type Strength = "off" | "mild" | "medium" | "strong";
+export type { Strength } from "../../ipc/bindings/Strength";
+
+import type { Strength } from "../../ipc/bindings/Strength";
 
 export const STRENGTHS: Strength[] = ["off", "mild", "medium", "strong"];
 

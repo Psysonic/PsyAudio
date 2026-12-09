@@ -127,6 +127,8 @@ export interface VinylState {
   numbering: Numbering;
   /** Keep the recording of a side after saving it, instead of putting it in the recycle bin. */
   keepRaw: boolean;
+  /** The choices were taken from the settings (once per session). */
+  restored: boolean;
 }
 
 export const emptySide = (): SideState => ({
@@ -166,6 +168,7 @@ export const initialVinyl = (): VinylState => ({
   cleaning: initialCleaning(),
   numbering: "position",
   keepRaw: false,
+  restored: false,
 });
 
 export const useVinyl = create<VinylState>(() => initialVinyl());

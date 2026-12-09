@@ -21,8 +21,9 @@ use crate::tags::{self, Tags};
 
 /// How the file names number the tracks: as on the record (A1, A2, B1 …) or counted through the
 /// album (01, 02 …). The track number tag always counts through.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub enum Numbering {
     Position,
     Running,
