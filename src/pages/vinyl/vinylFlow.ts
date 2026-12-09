@@ -4,20 +4,25 @@ import {
   type VinylProblem,
   vinylDiscard,
   vinylInputs,
+  vinylReview,
   vinylSearchAlbum,
   vinylSideFromFile,
+  vinylSnippet,
   vinylStart,
   vinylStop,
 } from "../../ipc/vinyl";
 import { useSettings } from "../../store/settings";
 import {
+  currentCheck,
   nextLevel,
   type SideName,
+  setCheck,
   setSide,
   sideNames,
   sideState,
   useVinyl,
 } from "../../store/vinyl";
+import { firstToCheck } from "./cuts";
 
 /** File types a side recorded elsewhere may have: lossless only. */
 export const SIDE_EXTENSIONS = ["wav", "flac", "aif", "aiff"];
@@ -173,4 +178,88 @@ export async function changeAlbum(): Promise<void> {
   const { side } = useVinyl.getState();
   if (sideState(useVinyl.getState(), side).phase === "level") setSide(side, { phase: "idle" });
   useVinyl.setState((s) => ({ step: "album", run: s.run + 1, level: null, problem: null }));
+}
+
+/** The album lengths of a side's tracks; empty without an album. */
+export function sideLengths(side: SideName): (number | null)[] {
+  const album = useVinyl.getState().album;
+  return album?.sides.find((x) => x.name === side)?.tracks.map((t) => t.secs) ?? [];
+}
+
+/** Reads a recorded side for its check, unless it was read already. */
+export async function loadCheck(side: SideName): Promise<void> {
+  const state = sideState(useVinyl.getState(), side);
+  const rec = state.recorded;
+  if (!rec || currentCheck(state)) return;
+  const path = rec.path;
+  setSide(side, {
+    check: { path, review: null, failed: false, cuts: [], index: 0, accepted: false },
+  });
+  try {
+    const review = await vinylReview(path, sideLengths(side));
+    if (sideState(useVinyl.getState(), side).check?.path !== path) return;
+    setCheck(side, { review, cuts: review.cuts, index: firstToCheck(review, review.cuts) });
+  } catch {
+    if (sideState(useVinyl.getState(), side).check?.path === path) setCheck(side, { failed: true });
+  }
+}
+
+/** On to checking the cuts of the current side. */
+export async function checkCuts(): Promise<void> {
+  await vinylStop();
+  useVinyl.setState((s) => ({ step: "check", run: s.run + 1, level: null, problem: null }));
+  await loadCheck(useVinyl.getState().side);
+}
+
+/** Another side while checking: its check is read when it is recorded. */
+export async function chooseCheckSide(side: SideName): Promise<void> {
+  useVinyl.setState({ side });
+  await loadCheck(side);
+}
+
+/** Back to recording the current side, to record it again. */
+export function backToRecording(): void {
+  useVinyl.setState({ step: "record" });
+}
+
+/**
+ * The cuts of the current side are taken; on to the next side not checked yet: one recorded
+ * stays in this step, one not recorded yet goes back to recording.
+ */
+export async function acceptCuts(): Promise<void> {
+  const s = useVinyl.getState();
+  setCheck(s.side, { accepted: true });
+  const names = sideNames(s.album);
+  const after = [
+    ...names.slice(names.indexOf(s.side) + 1),
+    ...names.slice(0, names.indexOf(s.side)),
+  ];
+  const open = after.find((n) => !currentCheck(sideState(useVinyl.getState(), n))?.accepted);
+  if (!open) return;
+  if (sideState(useVinyl.getState(), open).recorded) await chooseCheckSide(open);
+  else useVinyl.setState({ side: open, step: "record" });
+}
+
+/** Seconds played before and after a cut. */
+export const LISTEN_S = 3;
+
+let playing: HTMLAudioElement | null = null;
+
+/** Plays the side around a point; a second call stops the first. */
+export async function listen(at: number): Promise<void> {
+  const rec = sideState(useVinyl.getState(), useVinyl.getState().side).recorded;
+  if (!rec) return;
+  playing?.pause();
+  const bytes = await vinylSnippet(rec.path, Math.max(0, at - LISTEN_S), at + LISTEN_S);
+  const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
+  const audio = new Audio(url);
+  playing = audio;
+  audio.onended = () => URL.revokeObjectURL(url);
+  await audio.play();
+}
+
+/** Stops what is playing. */
+export function stopListening(): void {
+  playing?.pause();
+  playing = null;
 }

@@ -8,21 +8,27 @@ vi.mock("../../ipc/vinyl", () => ({
   vinylSideFromFile: vi.fn(),
   vinylDiscard: vi.fn(() => Promise.resolve()),
   vinylSearchAlbum: vi.fn(),
+  vinylReview: vi.fn(),
+  vinylSnippet: vi.fn(),
 }));
 
 import { open } from "@tauri-apps/plugin-dialog";
 import type { Settings } from "../../ipc/bindings/Settings";
 import {
   type VinylEvent,
+  type VinylReview,
   vinylDiscard,
   vinylInputs,
+  vinylReview,
   vinylSideFromFile,
   vinylStart,
 } from "../../ipc/vinyl";
 import { useSettings } from "../../store/settings";
-import { initialVinyl, nextLevel, useVinyl } from "../../store/vinyl";
+import { currentCheck, initialVinyl, nextLevel, sideState, useVinyl } from "../../store/vinyl";
 import {
+  acceptCuts,
   changeAlbum,
+  checkCuts,
   loadInputs,
   record,
   recordAgain,
@@ -145,5 +151,92 @@ describe("vinyl recording", () => {
     await startLevel();
     await changeAlbum();
     expect(useVinyl.getState().sides.A.phase).toBe("idle");
+  });
+});
+
+const review: VinylReview = {
+  secs: 252,
+  step: 0.02,
+  peaks: [],
+  start: 2,
+  end: 248,
+  speed: 1,
+  cuts: [103, 150.4],
+  gaps: [
+    { start: 102, end: 104 },
+    { start: 150, end: 150.8 },
+    { start: 184, end: 186 },
+  ],
+  expected: [100, 80, 62],
+};
+
+describe("checking the cuts", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useSettings.getState().load({ temp_folder: "" } as unknown as Settings);
+    useVinyl.setState(initialVinyl());
+    vi.mocked(vinylReview).mockResolvedValue(review);
+  });
+
+  const recorded = (name: string, path = side.path) => ({
+    ...sideState(useVinyl.getState(), name),
+    phase: "done" as const,
+    recorded: { ...side, path },
+  });
+
+  it("the side is read with the album's lengths and opens at the first cut that does not fit", async () => {
+    useVinyl.setState({
+      album: {
+        sides: [
+          {
+            name: "A",
+            guessed: false,
+            tracks: [
+              { position: "A1", title: "", artist: "", secs: 100 },
+              { position: "A2", title: "", artist: "", secs: null },
+            ],
+          },
+        ],
+      } as never,
+      sides: { A: recorded("A") },
+    });
+    await checkCuts();
+    expect(vinylReview).toHaveBeenCalledWith(side.path, [100, null]);
+    const check = currentCheck(sideState(useVinyl.getState(), "A"));
+    expect(useVinyl.getState().step).toBe("check");
+    expect(check?.cuts).toEqual([103, 150.4]);
+    expect(check?.index).toBe(1);
+  });
+
+  it("a side read once is not read again; a new recording is", async () => {
+    useVinyl.setState({ sides: { A: recorded("A") } });
+    await checkCuts();
+    await checkCuts();
+    expect(vinylReview).toHaveBeenCalledTimes(1);
+    useVinyl.setState({ sides: { A: recorded("A", "/home/user/tmp/PsyAudio side 2.wav") } });
+    expect(currentCheck(sideState(useVinyl.getState(), "A"))).toBeNull();
+    await checkCuts();
+    expect(vinylReview).toHaveBeenCalledTimes(2);
+  });
+
+  it("taking the cuts goes on to the next recorded side, then to recording one that is not", async () => {
+    useVinyl.setState({ sides: { A: recorded("A"), B: recorded("B", "/home/user/tmp/b.wav") } });
+    await checkCuts();
+    await acceptCuts();
+    expect(useVinyl.getState()).toMatchObject({ side: "B", step: "check" });
+    expect(currentCheck(sideState(useVinyl.getState(), "A"))?.accepted).toBe(true);
+    useVinyl.setState((s) => ({
+      sides: { ...s.sides, B: { ...s.sides.B, recorded: null, phase: "idle" } },
+    }));
+    useVinyl.setState({ side: "A" });
+    await acceptCuts();
+    expect(useVinyl.getState()).toMatchObject({ side: "B", step: "record" });
+  });
+
+  it("a side that cannot be read says so", async () => {
+    vi.mocked(vinylReview).mockRejectedValue("unreadable");
+    useVinyl.setState({ sides: { A: recorded("A") } });
+    await checkCuts();
+    expect(currentCheck(sideState(useVinyl.getState(), "A"))?.failed).toBe(true);
   });
 });

@@ -6,7 +6,8 @@
 //!
 //! [`capture`] records a side from an input of the computer, with [`meter`] for the level and
 //! [`raw`] for the file; [`side`] takes a file recorded elsewhere instead. [`album`] finds the
-//! album with its tracks per side at MusicBrainz and Discogs.
+//! album with its tracks per side at MusicBrainz and Discogs. [`wave`] reads a recorded side for
+//! checking its cuts, [`review`] gives the cuts to check.
 
 pub mod album;
 pub mod align;
@@ -14,7 +15,9 @@ pub mod capture;
 pub mod gaps;
 pub mod meter;
 pub mod raw;
+pub mod review;
 pub mod side;
+pub mod wave;
 
 #[cfg(test)]
 pub(crate) mod fixtures;

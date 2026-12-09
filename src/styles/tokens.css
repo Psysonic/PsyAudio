@@ -97,6 +97,10 @@
     "Space Grotesk Variable", "Inter Variable", system-ui, "Microsoft YaHei UI", "Yu Gothic UI",
     "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC", "Noto Sans CJK JP", sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, Consolas, monospace;
+  /* waveform of a side: bars, the part shown under the magnifier, the background */
+  --wave: var(--ctp-overlay1);
+  --wave-on: var(--accent);
+  --wave-bg: var(--ctp-crust);
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;

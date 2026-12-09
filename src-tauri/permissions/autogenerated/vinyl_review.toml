@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vinyl-review"
+description = "Enables the vinyl_review command without any pre-configured scope."
+commands.allow = ["vinyl_review"]
+
+[[permission]]
+identifier = "deny-vinyl-review"
+description = "Denies the vinyl_review command without any pre-configured scope."
+commands.deny = ["vinyl_review"]
