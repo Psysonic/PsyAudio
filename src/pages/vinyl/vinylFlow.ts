@@ -46,8 +46,7 @@ function asProblem(e: unknown): VinylProblem {
 
 /** Keeps a choice of the page in the settings, for the next start. */
 export function remember(change: (v: VinylSettings) => void): void {
-  if (useSettings.getState().settings?.vinyl)
-    useSettings.getState().update((s) => change(s.vinyl));
+  if (useSettings.getState().settings?.vinyl) useSettings.getState().update((s) => change(s.vinyl));
 }
 
 /** Takes the choices kept in the settings, once per session: input, format, cleaning, naming. */
