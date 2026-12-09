@@ -101,6 +101,8 @@
   --wave: var(--ctp-overlay1);
   --wave-on: var(--accent);
   --wave-bg: var(--ctp-crust);
+  /* the side before cleaning, drawn behind the cleaned one */
+  --wave-behind: var(--ctp-surface2);
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;

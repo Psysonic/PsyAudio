@@ -1,6 +1,7 @@
 //! A recorded side read once for checking its cuts: the level of every 100-ms block (for the
-//! pauses) and the peak of every 20-ms step (for drawing the waveform), without holding the
-//! whole side in memory; and a few seconds of it as a WAV to listen to around a cut.
+//! pauses), the peak of every 20-ms step (for drawing the waveform) and the clicks of every second
+//! (for the listening sample of the cleaning), without holding the whole side in memory; and a
+//! few seconds of it as a WAV to listen to around a cut.
 
 use std::path::Path;
 
@@ -28,6 +29,83 @@ pub struct Wave {
     pub levels: Vec<f32>,
     /// Loudest sample of every 20-ms step over all channels, 0 (silence) to 255 (full scale).
     pub peaks: Vec<u8>,
+    /// Clicks found in every second of the side, see [`Clicks`].
+    pub clicks: Vec<u16>,
+}
+
+/// Counts clicks: a jump of the second difference (the bend of the waveform) far above its
+/// recent average. Music bends smoothly, a scratch or a speck of dust bends sharply for a few
+/// samples. One click is counted at most once every 5 ms.
+pub struct Clicks {
+    channels: usize,
+    per_second: usize,
+    /// The two samples before, per channel.
+    last: Vec<[f32; 2]>,
+    /// Running average of the bend outside clicks.
+    mean: f32,
+    /// Frames until the next click may be counted.
+    hold: usize,
+    hold_frames: usize,
+    in_second: usize,
+    count: u16,
+    out: Vec<u16>,
+}
+
+/// A bend counts as a click above this many times its running average …
+const CLICK_RATIO: f32 = 5.0;
+/// … and above this, so the noise of a silent groove is no click.
+const CLICK_FLOOR: f32 = 0.02;
+
+impl Clicks {
+    pub fn new(channels: usize, rate: u32) -> Self {
+        let channels = channels.max(1);
+        Clicks {
+            channels,
+            per_second: rate.max(1) as usize,
+            last: vec![[0.0; 2]; channels],
+            mean: 0.0,
+            hold: 0,
+            hold_frames: (rate as usize / 200).max(1),
+            in_second: 0,
+            count: 0,
+            out: Vec::new(),
+        }
+    }
+
+    /// Interleaved samples, continuing the ones fed before.
+    pub fn feed(&mut self, samples: &[f32]) {
+        for frame in samples.chunks(self.channels) {
+            let mut bend = 0f32;
+            for (c, s) in frame.iter().enumerate() {
+                let [a, b] = self.last[c];
+                bend = bend.max((s - 2.0 * a + b).abs());
+                self.last[c] = [*s, a];
+            }
+            if self.hold > 0 {
+                self.hold -= 1;
+            } else if bend > CLICK_FLOOR && bend > CLICK_RATIO * self.mean {
+                self.count = self.count.saturating_add(1);
+                self.hold = self.hold_frames;
+            } else {
+                // about 10 ms of memory at any rate
+                let k = 1.0 / (self.per_second as f32 * 0.01).max(1.0);
+                self.mean += (bend - self.mean) * k;
+            }
+            self.in_second += 1;
+            if self.in_second == self.per_second {
+                self.out.push(self.count);
+                self.count = 0;
+                self.in_second = 0;
+            }
+        }
+    }
+
+    pub fn finish(mut self) -> Vec<u16> {
+        if self.in_second > 0 {
+            self.out.push(self.count);
+        }
+        self.out
+    }
 }
 
 /// Collects levels and peaks from samples fed in pieces of any size.
@@ -44,6 +122,7 @@ pub struct Scan {
     frames: u64,
     levels: Vec<f32>,
     peaks: Vec<u8>,
+    clicks: Clicks,
 }
 
 impl Scan {
@@ -60,6 +139,7 @@ impl Scan {
             frames: 0,
             levels: Vec::new(),
             peaks: Vec::new(),
+            clicks: Clicks::new(channels, rate),
         }
     }
 
@@ -73,6 +153,7 @@ impl Scan {
                 self.push_peak();
             }
         }
+        self.clicks.feed(samples);
         self.frames += (samples.len() / self.channels) as u64;
         self.pending.extend_from_slice(samples);
         let whole = self.pending.len() / self.block * self.block;
@@ -95,7 +176,14 @@ impl Scan {
         if !self.pending.is_empty() {
             self.levels.extend(block_levels(&self.pending, self.channels, self.rate));
         }
-        Wave { secs: self.frames as f64 / self.rate as f64, rate: self.rate, channels: self.channels as u16, levels: self.levels, peaks: self.peaks }
+        Wave {
+            secs: self.frames as f64 / self.rate as f64,
+            rate: self.rate,
+            channels: self.channels as u16,
+            levels: self.levels,
+            peaks: self.peaks,
+            clicks: self.clicks.finish(),
+        }
     }
 }
 
@@ -239,6 +327,34 @@ mod tests {
         let at = |secs: f64| w.peaks[(secs / STEP) as usize];
         assert!(at(s.cuts[0]) < 3, "pause {}", at(s.cuts[0]));
         assert!(at(6.0) > 60, "music {}", at(6.0));
+    }
+
+    fn clicks_of(aging: fixtures::Aging) -> Vec<u16> {
+        let s = side(&[track(30.0), track(30.0)], 3.0, aging);
+        let mut scan = Scan::new(2, fixtures::RATE);
+        scan.feed(&s.samples);
+        scan.finish().clicks
+    }
+
+    #[test]
+    fn a_clean_side_has_no_clicks() {
+        let clicks = clicks_of(CLEAN);
+        assert_eq!(clicks.len(), 69);
+        assert!(clicks.iter().all(|c| *c == 0), "{clicks:?}");
+    }
+
+    #[test]
+    fn crackle_is_counted_per_second() {
+        let aging = fixtures::Aging { crackle_per_s: 6.0, ..CLEAN };
+        let clicks = clicks_of(aging);
+        let mean = clicks.iter().map(|c| *c as f64).sum::<f64>() / clicks.len() as f64;
+        assert!((3.0..=7.0).contains(&mean), "{mean} per second: {clicks:?}");
+    }
+
+    #[test]
+    fn hiss_alone_is_no_crackle() {
+        let clicks = clicks_of(fixtures::Aging { hiss_db: Some(-50.0), ..CLEAN });
+        assert!(clicks.iter().map(|c| *c as u32).sum::<u32>() < 5, "{clicks:?}");
     }
 
     #[test]

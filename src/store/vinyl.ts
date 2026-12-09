@@ -2,19 +2,23 @@ import { create } from "zustand";
 import type {
   Album,
   AlbumsFound,
+  CleanSettings,
   LevelAdvice,
   MediaFilter,
+  Numbering,
+  SaveEvent,
   VinylInput,
   VinylProblem,
   VinylReview,
   VinylSide,
 } from "../ipc/vinyl";
+import type { Strength } from "../pages/vinyl/cleanSave";
 
 /** "A", "B", "C" … as the album names its sides. */
 export type SideName = string;
 
-/** The step of the page: choosing the album, recording its sides, checking their cuts. */
-export type VinylStep = "album" | "record" | "check";
+/** The step of the page: choosing the album, recording a side, checking its cuts, cleaning it, saving it. */
+export type VinylStep = "album" | "record" | "check" | "clean" | "save";
 
 /** The check of a recorded side's cuts. */
 export interface CheckState {
@@ -51,6 +55,43 @@ export interface SideState {
   clips: number[];
   fromFile: boolean;
   check: CheckState | null;
+  /** Per track of the side: cleaned when saved; null until the cleaning step is opened. */
+  ticks: boolean[] | null;
+  save: SaveState | null;
+}
+
+/** One track while a side is saved. */
+export interface SaveRow {
+  fraction: number;
+  done: boolean;
+  problem: string | null;
+}
+
+/** The save of a side: per track, and the end once it came. */
+export interface SaveState {
+  rows: SaveRow[];
+  running: boolean;
+  /** Why it did not start. */
+  error: string | null;
+  finished: Extract<SaveEvent, { kind: "Finished" }> | null;
+}
+
+/** The cleaning chosen; it holds for every side. */
+export interface CleanChoice {
+  strength: Strength;
+  /** "Advanced" open: clicks and hiss as set there instead of the strength. */
+  advanced: boolean;
+  own: CleanSettings;
+  /** Second where the listening sample starts; null until found. */
+  sample: number | null;
+  /** Samples heard before, passed over by "Another spot". */
+  heard: number[];
+  compare: "before" | "after";
+  playing: boolean;
+  /** The cleaned sample is being made. */
+  busy: boolean;
+  /** Peaks of the cleaned sample, lined up with the side's waveform. */
+  after: number[] | null;
 }
 
 export interface LevelState {
@@ -82,6 +123,10 @@ export interface VinylState {
   problem: VinylProblem | null;
   /** Counts the starts; events of an earlier start are ignored. */
   run: number;
+  cleaning: CleanChoice;
+  numbering: Numbering;
+  /** Keep the recording of a side after saving it, instead of putting it in the recycle bin. */
+  keepRaw: boolean;
 }
 
 export const emptySide = (): SideState => ({
@@ -90,6 +135,20 @@ export const emptySide = (): SideState => ({
   clips: [],
   fromFile: false,
   check: null,
+  ticks: null,
+  save: null,
+});
+
+export const initialCleaning = (): CleanChoice => ({
+  strength: "medium",
+  advanced: false,
+  own: { declick: 2, denoise_db: 12 },
+  sample: null,
+  heard: [],
+  compare: "after",
+  playing: false,
+  busy: false,
+  after: null,
 });
 
 export const initialVinyl = (): VinylState => ({
@@ -104,6 +163,9 @@ export const initialVinyl = (): VinylState => ({
   level: null,
   problem: null,
   run: 0,
+  cleaning: initialCleaning(),
+  numbering: "position",
+  keepRaw: false,
 });
 
 export const useVinyl = create<VinylState>(() => initialVinyl());
@@ -144,4 +206,9 @@ export function setSide(side: SideName, change: Partial<SideState>) {
   useVinyl.setState((s) => ({
     sides: { ...s.sides, [side]: { ...sideState(s, side), ...change } },
   }));
+}
+
+/** Changes the cleaning chosen. */
+export function setCleaning(change: Partial<CleanChoice>) {
+  useVinyl.setState((s) => ({ cleaning: { ...s.cleaning, ...change } }));
 }

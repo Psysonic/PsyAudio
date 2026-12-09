@@ -23,6 +23,11 @@ export interface WaveformProps {
   lit?: [number, number];
   /** Pauses drawn as dashed lines. */
   gaps?: VinylGap[];
+  /**
+   * Peaks drawn behind (same `step`), in a muted colour: the side before cleaning, with `peaks`
+   * then the cleaned side in front.
+   */
+  behind?: number[];
   className?: string;
   /** Called with the seconds under the pointer: on press, while dragging, on release. */
   onPointer?: (at: number, phase: "down" | "move" | "up", e: PointerEvent<HTMLDivElement>) => void;
@@ -67,6 +72,7 @@ export function Waveform({
   to,
   lit,
   gaps,
+  behind,
   className,
   onPointer,
   onDouble,
@@ -103,6 +109,13 @@ export function Waveform({
     const on = color(c, "--wave-on");
     const mid = h / 2;
     const per = (to - from) / Math.max(1, bars);
+    if (behind) {
+      ctx.fillStyle = color(c, "--wave-behind");
+      barPeaks(behind, step, from, to, bars).forEach((l, b) => {
+        const half = Math.max(0.5, l * (mid - 2));
+        ctx.fillRect(b * (BAR + SPACE), mid - half, BAR, half * 2);
+      });
+    }
     levels.forEach((l, b) => {
       const t = from + (b + 0.5) * per;
       ctx.fillStyle = lit && t >= lit[0] && t <= lit[1] ? on : wave;
@@ -129,7 +142,7 @@ export function Waveform({
       }
       ctx.setLineDash([]);
     }
-  }, [peaks, step, from, to, lit, gaps, size]);
+  }, [peaks, step, from, to, lit, gaps, behind, size]);
 
   const at = (e: MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();

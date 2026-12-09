@@ -13,11 +13,29 @@ vi.mock("../../ipc/vinyl", () => ({
   vinylSearchAlbum: vi.fn(),
   vinylReview: vi.fn(),
   vinylSnippet: vi.fn(),
+  vinylCleanSample: vi.fn(() => Promise.resolve(new ArrayBuffer(0))),
+  vinylSave: vi.fn(() => Promise.resolve()),
+  vinylCancelSave: vi.fn(() => Promise.resolve()),
+  vinylPreviewName: vi.fn(() => Promise.resolve("/home/user/Music/Album/A1 - One.flac")),
+}));
+// the CD ripper's own settings are tested with the CD page
+vi.mock("../cd/RipPanels", () => ({
+  RipFormatPanel: () => null,
+  RipFolderField: () => null,
+  RipSchemeEditor: () => null,
+  SavedAs: ({ path }: { path: string | null }) => <p>{path}</p>,
 }));
 
 import { i18n } from "../../i18n";
 import type { Settings } from "../../ipc/bindings/Settings";
-import { type Album, type VinylReview, vinylSearchAlbum, vinylStart } from "../../ipc/vinyl";
+import {
+  type Album,
+  type SaveEvent,
+  type VinylReview,
+  vinylSave,
+  vinylSearchAlbum,
+  vinylStart,
+} from "../../ipc/vinyl";
 import { useSettings } from "../../store/settings";
 import { initialVinyl, setSide, useVinyl } from "../../store/vinyl";
 import { sideHeading } from "./AlbumSearch";
@@ -422,5 +440,97 @@ describe("checking the cuts of a side without an album", () => {
     expect(cuts()).toEqual([103, 150.4, 185]);
     fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight", shiftKey: true });
     expect(cuts()?.[1]).toBeCloseTo(150.5, 5);
+  });
+});
+
+describe("cleaning and saving a side", () => {
+  const review: VinylReview = {
+    secs: 100,
+    step: 0.02,
+    peaks: [],
+    start: 2,
+    end: 95,
+    speed: 1,
+    cuts: [40],
+    gaps: [],
+    expected: [null, null],
+    clicks: Array.from({ length: 100 }, (_, s) => (s >= 60 && s < 64 ? 5 : 0)),
+  };
+  const path = "/home/user/tmp/PsyAudio side 1.wav";
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await act(() => i18n.changeLanguage("en"));
+    useSettings.getState().load({
+      temp_folder: "",
+      rip: { embed_art: true, folder_jpg: true },
+      ui: { panel_open: {}, tile: {}, boxes_open: {} },
+    } as unknown as Settings);
+    useVinyl.setState({
+      ...initialVinyl(),
+      step: "check",
+      sides: {
+        A: {
+          phase: "done",
+          recorded: { path, secs: 100, rate: 48_000, channels: 2 },
+          clips: [],
+          fromFile: false,
+          check: { path, review, failed: false, cuts: [40], index: 0, accepted: false },
+          ticks: null,
+          save: null,
+        },
+      },
+    });
+  });
+
+  it("taking the cuts opens the cleaning with the sample where the clicks are", async () => {
+    await act(async () => {
+      render(<VinylPage />);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Take the cuts" }));
+    expect(screen.getByText("Clean", { selector: "li" })).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("radio", { name: "Medium" })).toBeChecked();
+    expect(
+      screen.getByRole("heading", { name: "Listening sample · 2, 0:54–1:04 (most clicks)" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Removes clicks and lowers the hiss by 12 dB.", { exact: false }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Track 2/ }));
+    expect(useVinyl.getState().sides.A?.ticks).toEqual([true, false]);
+    fireEvent.click(screen.getByRole("radio", { name: "Off" }));
+    expect(screen.getByText("The tracks are saved as recorded.", { exact: false }));
+    fireEvent.click(screen.getByRole("button", { name: /Advanced/ }));
+    expect(screen.getByRole("checkbox", { name: "Remove clicks" })).not.toBeChecked();
+  });
+
+  it("saving shows the tracks, then the side as saved with its folder", async () => {
+    useVinyl.setState({ step: "save" });
+    await act(async () => {
+      render(<VinylPage />);
+    });
+    expect(
+      screen.getByRole("checkbox", { name: "Keep the recording of the side" }),
+    ).not.toBeChecked();
+    expect(await screen.findByText("/home/user/Music/Album/A1 - One.flac")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save side A" }));
+    });
+    const on = vi.mocked(vinylSave).mock.calls[0]?.[2] as (e: SaveEvent) => void;
+    act(() => on({ kind: "TrackDone", row: 0, problem: null }));
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    act(() => on({ kind: "TrackDone", row: 1, problem: null }));
+    act(() =>
+      on({
+        kind: "Finished",
+        saved: 2,
+        failed: 0,
+        cancelled: false,
+        folder: "/home/user/Music/Album",
+        raw_removed: true,
+      }),
+    );
+    expect(screen.getByRole("heading", { name: "Side A is saved" })).toBeInTheDocument();
+    expect(screen.getAllByText("saved")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Open folder" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Record side B" })).toBeInTheDocument();
   });
 });

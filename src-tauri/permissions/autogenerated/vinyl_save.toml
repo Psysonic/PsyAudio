@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vinyl-save"
+description = "Enables the vinyl_save command without any pre-configured scope."
+commands.allow = ["vinyl_save"]
+
+[[permission]]
+identifier = "deny-vinyl-save"
+description = "Denies the vinyl_save command without any pre-configured scope."
+commands.deny = ["vinyl_save"]
