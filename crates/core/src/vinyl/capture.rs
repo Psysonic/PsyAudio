@@ -25,6 +25,18 @@ pub struct Input {
     pub id: String,
     pub name: String,
     pub default: bool,
+    /// The rate the device itself runs at, when the audio system says (the sound server
+    /// converts any other rate, so a higher one only adds size, not sound).
+    pub native_rate: Option<u32>,
+}
+
+/// The rate to record at: the wanted one, but 48 kHz instead of more when the device itself
+/// runs slower (a USB turntable at 48 kHz gives nothing more at 96 kHz, only a file twice the size).
+pub fn fit_rate(want: u32, native: Option<u32>) -> u32 {
+    match native {
+        Some(n) if want > 48_000 && n < want => 48_000,
+        _ => want,
+    }
 }
 
 /// Why recording could not start or stopped.
@@ -63,7 +75,8 @@ pub fn inputs() -> Result<Vec<Input>, CaptureError> {
     for d in host.input_devices()? {
         let (Ok(id), Ok(desc)) = (d.id(), d.description()) else { continue };
         let id = id.to_string();
-        list.push(Input { default: default.as_deref() == Some(id.as_str()), name: desc.name().to_string(), id });
+        let native_rate = d.default_input_config().ok().map(|c| c.sample_rate());
+        list.push(Input { default: default.as_deref() == Some(id.as_str()), name: desc.name().to_string(), id, native_rate });
     }
     Ok(list)
 }
@@ -321,6 +334,7 @@ fn open(input: Option<&str>, want_rate: u32, file: Option<&Path>) -> Result<Open
         None => host.default_input_device(),
     }
     .ok_or(CaptureError::NoDevice)?;
+    let want_rate = fit_rate(want_rate, device.default_input_config().ok().map(|c| c.sample_rate()));
     let ranges: Vec<_> = device.supported_input_configs()?.collect();
     let offers: Vec<Offer> = ranges
         .iter()
@@ -387,6 +401,16 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_device_slower_than_96_khz_records_at_48() {
+        assert_eq!(fit_rate(96_000, Some(48_000)), 48_000);
+        assert_eq!(fit_rate(96_000, Some(44_100)), 48_000);
+        assert_eq!(fit_rate(96_000, Some(96_000)), 96_000);
+        assert_eq!(fit_rate(96_000, Some(192_000)), 96_000);
+        assert_eq!(fit_rate(96_000, None), 96_000);
+        assert_eq!(fit_rate(48_000, Some(44_100)), 48_000);
+    }
 
     /// Linux records through the sound server (PipeWire via its PulseAudio side, or PulseAudio)
     /// where one runs, cpal's default host then, with ALSA left for systems without one. Both
