@@ -33,14 +33,14 @@
 </h1>
 <p align="center"><em>Unleash Your Music</em></p>
 
-**A bit-perfect CD ripper, a converter and a batch converter, in one window.**<br>
+**A bit-perfect CD ripper, a vinyl and cassette recorder, a converter and a batch converter, in one window.**<br>
 For Windows, Linux and macOS.
 
 [![CI](https://github.com/Psysonic/PsyAudio/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Psysonic/PsyAudio/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/github/license/Psysonic/PsyAudio?color=cba6f7)](LICENSE)
 ![Windows, Linux, macOS](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-cba6f7)
 
-[Download](#download) · [CD rips](#bit-perfect-cd-rips) · [Converter](#converter-and-batch-converter) · [Systems](#on-every-system) · [Development](#development)
+[Download](#download) · [CD rips](#bit-perfect-cd-rips) · [Vinyl and cassette](#vinyl-and-cassette) · [Converter](#converter-and-batch-converter) · [Systems](#on-every-system) · [Development](#development)
 
 </div>
 
@@ -69,8 +69,20 @@ PsyAudio rips a CD so that every file holds exactly the samples on the disc, and
 - **Secure reading that stays fast.** Each track is read in one go. When the database confirms it, the track is done. Otherwise a second pass follows and only the spots that differ are read again, until two reads agree. Before a re-read, PsyAudio reads past the drive's buffer (it asks the drive how large it is), so the spot really comes from the disc and not from the drive's memory.
 - **Nothing hidden.** A log with the checksums and the database result, a CUE sheet, cover art and tags from MusicBrainz and the Cover Art Archive go into the album folder. A track that could not be confirmed is marked as such, never passed off as good.
 - **Any format at once.** Rip to FLAC, ALAC, WAV, AIFF, WavPack, MP3, AAC, Opus and more, or to several formats in one go.
+- **Track info from several sources.** MusicBrainz, gnudb and Discogs, in the order you choose. "Search Discogs …" shows every release with its tracks beside the disc's before you take one.
+- **Pick the cover yourself.** Click the cover to choose a picture of your own or to search [COV](https://covers.musichoarders.xyz/), which looks through many shops and services at once.
 
 The CUETools database is open: its data is public domain, and lookups need no account or key.
+
+## Vinyl and cassette
+
+PsyAudio records a record or a tape side by side and saves it as the tracks of the album.
+
+- **Album first.** Find it by barcode, catalogue number or artist and album on MusicBrainz and Discogs; its tracks are shown per side. A side can also be recorded without an album.
+- **Any input.** Line-in, a USB turntable or an audio interface, in 24 bit at 48 or 96 kHz. A test run helps to set the level, and the recording stops by itself after the side. A WAV recorded elsewhere works too.
+- **Cuts that fit.** The pauses are found despite crackle and tape hiss and fitted to the track lengths of the album, also when a turntable runs a little fast or slow. Every cut can be checked on the waveform, listened to and moved.
+- **Cleaning you can hear.** One setting removes clicks and lowers the hiss; a short sample plays before and after.
+- **Saved like a CD rip.** Same formats, folder, naming and cover, with A1, A2 or 01, 02 in the file names, and a short note on how each side was recorded.
 
 ## Converter and batch converter
 
@@ -86,6 +98,7 @@ The CUETools database is open: its data is public domain, and lookups need no ac
 | | Windows | Linux | macOS |
 |---|---|---|---|
 | CD ripping (CTDB, offset, buffer) | ✓ | ✓ | ✓ |
+| Recording vinyl and cassette | ✓ | ✓ (PipeWire, PulseAudio, ALSA) | ✓ |
 | Right-click menu | Explorer | Dolphin | Finder (quick action) |
 | Open files from outside | Explorer, second start | Dolphin, second start | Open With, Dock |
 | Drag and drop | ✓ | ✓ (also Wayland) | ✓ |
