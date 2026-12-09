@@ -879,6 +879,7 @@
  "The recording stays until saved.": "保存前录音会保留。",
  "The same as for the CD ripper.": "与 CD 抓轨相同。",
  "The side ends by itself after 10 s of silence after the music.": "音乐结束后静音 10 秒，该面会自动结束。",
+ "The sound cannot be played: the system's media playback is missing or switched off.": "无法播放声音：系统的媒体播放缺失或已关闭。",
  "The source folder's subfolders are rebuilt in the target folder, with the same file names.": "源文件夹的子文件夹会在目标文件夹中重建，文件名不变。",
  "The source has no side letters; PsyAudio split the tracks by running time. Check the sides.": "来源没有面字母；PsyAudio 已按时长划分曲目。请检查各面。",
  "The source's folder path is rebuilt inside the target folder (without the drive).": "源文件的文件夹路径会在目标文件夹中重建（不含驱动器）。",

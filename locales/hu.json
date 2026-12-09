@@ -893,6 +893,7 @@
  "The recording stays until saved.": "A felvétel a mentésig megmarad.",
  "The same as for the CD ripper.": "Ugyanaz, mint a CD-ripperben.",
  "The side ends by itself after 10 s of silence after the music.": "Az oldal magától véget ér, ha a zene után 10 s csend következik.",
+ "The sound cannot be played: the system's media playback is missing or switched off.": "A hang nem játszható le: a rendszer médialejátszása hiányzik vagy ki van kapcsolva.",
  "The source folder's subfolders are rebuilt in the target folder, with the same file names.": "A forrásmappa almappái a célmappában újra létrejönnek, ugyanazokkal a fájlnevekkel.",
  "The source has no side letters; PsyAudio split the tracks by running time. Check the sides.": "A forrásban nincsenek oldalbetűk; a PsyAudio a játékidő alapján osztotta szét a számokat. Ellenőrizd az oldalakat.",
  "The source's folder path is rebuilt inside the target folder (without the drive).": "A forrás mappaútvonala a célmappán belül újra létrejön (a meghajtó nélkül).",

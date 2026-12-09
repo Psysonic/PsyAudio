@@ -893,6 +893,7 @@
  "The recording stays until saved.": "Η ηχογράφηση μένει ως την αποθήκευση.",
  "The same as for the CD ripper.": "Ίδιο με το CD ripper.",
  "The side ends by itself after 10 s of silence after the music.": "Η πλευρά τελειώνει μόνη της μετά από 10 s σιωπής μετά τη μουσική.",
+ "The sound cannot be played: the system's media playback is missing or switched off.": "Ο ήχος δεν μπορεί να αναπαραχθεί: η αναπαραγωγή πολυμέσων του συστήματος λείπει ή είναι απενεργοποιημένη.",
  "The source folder's subfolders are rebuilt in the target folder, with the same file names.": "Οι υποφάκελοι του φακέλου προέλευσης αναδημιουργούνται στον φάκελο προορισμού, με τα ίδια ονόματα αρχείων.",
  "The source has no side letters; PsyAudio split the tracks by running time. Check the sides.": "Η πηγή δεν έχει γράμματα πλευρών· το PsyAudio χώρισε τα κομμάτια με βάση τη διάρκεια. Ελέγξτε τις πλευρές.",
  "The source's folder path is rebuilt inside the target folder (without the drive).": "Η διαδρομή φακέλων της πηγής αναδημιουργείται μέσα στον φάκελο προορισμού (χωρίς τη μονάδα).",

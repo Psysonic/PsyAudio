@@ -879,6 +879,7 @@
  "The recording stays until saved.": "保存するまで録音は残ります。",
  "The same as for the CD ripper.": "CD リッパーと同じです。",
  "The side ends by itself after 10 s of silence after the music.": "音楽のあと 10 秒の無音で、その面は自動的に終わります。",
+ "The sound cannot be played: the system's media playback is missing or switched off.": "音を再生できません。システムのメディア再生がないか、無効になっています。",
  "The source folder's subfolders are rebuilt in the target folder, with the same file names.": "元フォルダーのサブフォルダーを出力先フォルダーに同じファイル名で再現します。",
  "The source has no side letters; PsyAudio split the tracks by running time. Check the sides.": "ソースに面の記号がないため、PsyAudio が再生時間で曲を振り分けました。面を確認してください。",
  "The source's folder path is rebuilt inside the target folder (without the drive).": "元ファイルのフォルダーパスを出力先フォルダー内に再現します（ドライブ名なし）。",

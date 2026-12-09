@@ -893,6 +893,7 @@
  "The recording stays until saved.": "Die Rohaufnahme bleibt bis zum Speichern.",
  "The same as for the CD ripper.": "Dieselbe wie beim CD-Ripper.",
  "The side ends by itself after 10 s of silence after the music.": "Die Seite endet von selbst nach 10 s Stille nach der Musik.",
+ "The sound cannot be played: the system's media playback is missing or switched off.": "Der Ton lässt sich nicht abspielen: Die Medienwiedergabe des Systems fehlt oder ist abgeschaltet.",
  "The source folder's subfolders are rebuilt in the target folder, with the same file names.": "Im Zielordner entstehen die Unterordner des Quellordners neu, mit denselben Dateinamen.",
  "The source has no side letters; PsyAudio split the tracks by running time. Check the sides.": "Die Quelle hat keine Seitenbuchstaben; PsyAudio hat die Titel nach Laufzeit aufgeteilt. Prüf die Seiten.",
  "The source's folder path is rebuilt inside the target folder (without the drive).": "Im Zielordner entsteht der Ordnerpfad der Quelle noch einmal (ohne Laufwerk).",
