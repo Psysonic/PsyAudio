@@ -157,6 +157,7 @@ pub fn run() {
             vinyl_cmd::vinyl_stop,
             vinyl_cmd::vinyl_side_from_file,
             vinyl_cmd::vinyl_discard,
+            vinyl_cmd::vinyl_search_album,
             cd_cmd::search_discogs,
             cd_cmd::verify_discogs_token,
             cd_cmd::open_discogs_tokens,

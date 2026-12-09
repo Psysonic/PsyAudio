@@ -7,6 +7,7 @@ vi.mock("../../ipc/vinyl", () => ({
   vinylStop: vi.fn(() => Promise.resolve()),
   vinylSideFromFile: vi.fn(),
   vinylDiscard: vi.fn(() => Promise.resolve()),
+  vinylSearchAlbum: vi.fn(),
 }));
 
 import { open } from "@tauri-apps/plugin-dialog";
@@ -20,7 +21,15 @@ import {
 } from "../../ipc/vinyl";
 import { useSettings } from "../../store/settings";
 import { initialVinyl, nextLevel, useVinyl } from "../../store/vinyl";
-import { loadInputs, record, recordAgain, sideFromFile, startLevel } from "./vinylFlow";
+import {
+  changeAlbum,
+  loadInputs,
+  record,
+  recordAgain,
+  sideFromFile,
+  startLevel,
+  takeAlbum,
+} from "./vinylFlow";
 
 const side = { path: "/home/user/tmp/PsyAudio side 1.wav", secs: 1290, rate: 48_000, channels: 2 };
 
@@ -118,5 +127,23 @@ describe("vinyl recording", () => {
     const a = nextLevel(null, { peak: [-10, -12], max: -10, advice: "good", clips: [], secs: 0 });
     const b = nextLevel(a, { peak: [-20, -5], max: -5, advice: "good", clips: [], secs: 0 });
     expect(b.hold).toEqual([-10, -5]);
+  });
+
+  it("without an album the sides are A and B; going back keeps what was recorded", async () => {
+    useVinyl.setState({ side: "C" });
+    takeAlbum(false);
+    expect(useVinyl.getState()).toMatchObject({ step: "record", album: null, side: "A" });
+    await record();
+    lastHandler()({ kind: "Done", side, clips: [], problem: null });
+    await changeAlbum();
+    expect(useVinyl.getState().step).toBe("album");
+    expect(useVinyl.getState().sides.A.recorded).toEqual(side);
+  });
+
+  it("going back from a test run ends it", async () => {
+    takeAlbum(false);
+    await startLevel();
+    await changeAlbum();
+    expect(useVinyl.getState().sides.A.phase).toBe("idle");
   });
 });

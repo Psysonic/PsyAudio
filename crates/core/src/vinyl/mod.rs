@@ -5,8 +5,10 @@
 //! pauses alone when no lengths are known.
 //!
 //! [`capture`] records a side from an input of the computer, with [`meter`] for the level and
-//! [`raw`] for the file; [`side`] takes a file recorded elsewhere instead.
+//! [`raw`] for the file; [`side`] takes a file recorded elsewhere instead. [`album`] finds the
+//! album with its tracks per side at MusicBrainz and Discogs.
 
+pub mod album;
 pub mod align;
 pub mod capture;
 pub mod gaps;

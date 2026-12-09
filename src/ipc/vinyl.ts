@@ -73,3 +73,51 @@ export function vinylSideFromFile(path: string): Promise<VinylSide> {
 export function vinylDiscard(settings: Settings, path: string): Promise<void> {
   return invoke<void>("vinyl_discard", { settings, path });
 }
+
+export interface AlbumTrack {
+  /** As printed: "A1"; for a guessed side the track number. */
+  position: string;
+  title: string;
+  artist: string;
+  secs: number | null;
+}
+
+export interface AlbumSide {
+  name: string;
+  tracks: AlbumTrack[];
+  /** No side letters at the source: the split is PsyAudio's guess. */
+  guessed: boolean;
+}
+
+export interface Album {
+  source: string;
+  release_id: string;
+  artist: string;
+  album: string;
+  year: string;
+  country: string;
+  label: string;
+  catalog: string;
+  /** "Vinyl", "2× Vinyl", "Cassette". */
+  format: string;
+  sides: AlbumSide[];
+  missing_lengths: number;
+}
+
+export interface AlbumsFound {
+  albums: Album[];
+  /** One sentence per source that failed. */
+  failed: string[];
+  discogs_skipped: boolean;
+}
+
+export type MediaFilter = "vinyl" | "cassette" | "both";
+
+/** Searches MusicBrainz and Discogs by barcode, catalogue number or names. */
+export function vinylSearchAlbum(
+  settings: Settings,
+  text: string,
+  media: MediaFilter,
+): Promise<AlbumsFound> {
+  return invoke<AlbumsFound>("vinyl_search_album", { settings, text, media });
+}

@@ -4,12 +4,20 @@ import {
   type VinylProblem,
   vinylDiscard,
   vinylInputs,
+  vinylSearchAlbum,
   vinylSideFromFile,
   vinylStart,
   vinylStop,
 } from "../../ipc/vinyl";
 import { useSettings } from "../../store/settings";
-import { nextLevel, type SideName, setSide, useVinyl } from "../../store/vinyl";
+import {
+  nextLevel,
+  type SideName,
+  setSide,
+  sideNames,
+  sideState,
+  useVinyl,
+} from "../../store/vinyl";
 
 /** File types a side recorded elsewhere may have: lossless only. */
 export const SIDE_EXTENSIONS = ["wav", "flac", "aif", "aiff"];
@@ -97,10 +105,11 @@ export function stop(): Promise<void> {
 
 /** The recorded side is not kept (clipped, wrong side): to the recycle bin, then level again. */
 export async function recordAgain(): Promise<void> {
-  const { side, sides } = useVinyl.getState();
+  const { side } = useVinyl.getState();
   const settings = useSettings.getState().settings;
-  const rec = sides[side].recorded;
-  if (rec && !sides[side].fromFile && settings) {
+  const state = sideState(useVinyl.getState(), side);
+  const rec = state.recorded;
+  if (rec && !state.fromFile && settings) {
     await vinylDiscard(settings, rec.path).catch(() => undefined);
   }
   setSide(side, { phase: "idle", recorded: null, clips: [], fromFile: false });
@@ -124,4 +133,44 @@ export async function sideFromFile(label: string): Promise<void> {
   } catch (e) {
     useVinyl.setState({ problem: asProblem(e) });
   }
+}
+
+/** Searches the album by what the search field holds. */
+export async function searchAlbum(): Promise<void> {
+  const settings = useSettings.getState().settings;
+  const { text, media } = useVinyl.getState().search;
+  if (!settings || !text.trim()) return;
+  useVinyl.setState((s) => ({ search: { ...s.search, busy: true } }));
+  try {
+    const found = await vinylSearchAlbum(settings, text, media);
+    useVinyl.setState((s) => ({ search: { ...s.search, busy: false, found, index: 0 } }));
+  } catch (e) {
+    useVinyl.setState((s) => ({
+      search: {
+        ...s.search,
+        busy: false,
+        found: { albums: [], failed: [String(e)], discogs_skipped: false },
+      },
+    }));
+  }
+}
+
+/** Takes the shown hit (or none: recording without an album) and goes on to recording. */
+export function takeAlbum(withAlbum: boolean): void {
+  const { search } = useVinyl.getState();
+  const album = withAlbum ? (search.found?.albums[search.index] ?? null) : null;
+  const names = sideNames(album);
+  useVinyl.setState((s) => ({
+    album,
+    step: "record",
+    side: names.includes(s.side) ? s.side : names[0],
+  }));
+}
+
+/** Back to choosing the album; recorded sides stay. */
+export async function changeAlbum(): Promise<void> {
+  await vinylStop();
+  const { side } = useVinyl.getState();
+  if (sideState(useVinyl.getState(), side).phase === "level") setSide(side, { phase: "idle" });
+  useVinyl.setState((s) => ({ step: "album", run: s.run + 1, level: null, problem: null }));
 }

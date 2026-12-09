@@ -1,7 +1,29 @@
 import { create } from "zustand";
-import type { LevelAdvice, VinylInput, VinylProblem, VinylSide } from "../ipc/vinyl";
+import type {
+  Album,
+  AlbumsFound,
+  LevelAdvice,
+  MediaFilter,
+  VinylInput,
+  VinylProblem,
+  VinylSide,
+} from "../ipc/vinyl";
 
-export type SideName = "A" | "B";
+/** "A", "B", "C" … as the album names its sides. */
+export type SideName = string;
+
+/** The step of the page: choosing the album, or recording its sides. */
+export type VinylStep = "album" | "record";
+
+export interface AlbumSearch {
+  text: string;
+  media: MediaFilter;
+  busy: boolean;
+  /** What the last search found; null before the first. */
+  found: AlbumsFound | null;
+  /** The hit shown beside the list. */
+  index: number;
+}
 
 /** Where a side stands: nothing yet, leveling (test run), recording, recorded. */
 export type SidePhase = "idle" | "level" | "recording" | "done";
@@ -33,6 +55,10 @@ export interface VinylState {
   /** The chosen input; null is the system's default input. */
   input: string | null;
   rate: number;
+  step: VinylStep;
+  search: AlbumSearch;
+  /** The album taken; null when recording without one. */
+  album: Album | null;
   side: SideName;
   sides: Record<SideName, SideState>;
   /** The level of the running test run or recording. */
@@ -53,6 +79,9 @@ export const initialVinyl = (): VinylState => ({
   inputs: null,
   input: null,
   rate: 48_000,
+  step: "album",
+  search: { text: "", media: "vinyl", busy: false, found: null, index: 0 },
+  album: null,
   side: "A",
   sides: { A: emptySide(), B: emptySide() },
   level: null,
@@ -68,7 +97,20 @@ export function nextLevel(prev: LevelState | null, e: Omit<LevelState, "hold">):
   return { ...e, hold };
 }
 
+/** The names of the sides to record: the album's, else A and B. */
+export function sideNames(album: Album | null): SideName[] {
+  const names = album?.sides.map((s) => s.name) ?? [];
+  return names.length > 0 ? names : ["A", "B"];
+}
+
+/** The state of a side; a side not touched yet is empty. */
+export function sideState(s: VinylState, side: SideName): SideState {
+  return s.sides[side] ?? emptySide();
+}
+
 /** Changes the state of one side. */
 export function setSide(side: SideName, change: Partial<SideState>) {
-  useVinyl.setState((s) => ({ sides: { ...s.sides, [side]: { ...s.sides[side], ...change } } }));
+  useVinyl.setState((s) => ({
+    sides: { ...s.sides, [side]: { ...sideState(s, side), ...change } },
+  }));
 }

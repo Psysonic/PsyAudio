@@ -216,3 +216,75 @@
     transition: height 60ms linear;
   }
 }
+
+/* choosing the album: one search field, the hits and the chosen one's sides beside them */
+.vinyl-album {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 24px;
+  min-height: 0;
+}
+.vinyl-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.vinyl-search-text {
+  flex: 1 1 280px;
+}
+.vinyl-search-text .text-field {
+  width: 100%;
+}
+.vinyl-split {
+  margin-top: 6px;
+}
+.vinyl-album .hint-line {
+  margin: 0;
+}
+.vinyl-count {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.discogs-row.vinyl-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 9px 10px;
+}
+.vinyl-none {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+}
+.vinyl-preview caption,
+.vinyl-albumbox caption {
+  padding: 10px 4px 4px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.vinyl-preview .mono,
+.vinyl-albumbox .mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.vinyl-albumbox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.vinyl-albumbox h3 {
+  margin: 0;
+  font: 600 15px / 1.3 var(--font-display);
+}
+.vinyl-albumbox p {
+  margin: 0;
+  font-size: 12px;
+}
+.vinyl-albumbox .btn {
+  align-self: flex-start;
+  margin-top: 6px;
+}

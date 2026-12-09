@@ -2,6 +2,7 @@ import {
   Check,
   ChevronRight,
   Circle,
+  Disc,
   FileAudio,
   RefreshCw,
   RotateCcw,
@@ -16,10 +17,20 @@ import type { LevelAdvice, VinylProblem } from "../../ipc/vinyl";
 import { FooterBar } from "../../shell/FooterBar";
 import { PageHeader } from "../../shell/PageHeader";
 import { SidePanel } from "../../shell/SidePanel";
-import { type LevelState, type SideName, type SideState, useVinyl } from "../../store/vinyl";
+import {
+  type LevelState,
+  type SideName,
+  type SideState,
+  setSide,
+  sideNames,
+  sideState,
+  useVinyl,
+} from "../../store/vinyl";
 import { Hint, Segmented, Select } from "../../ui/controls";
+import { AlbumSearch, sideHeading } from "./AlbumSearch";
 import { LevelMeter } from "./LevelMeter";
 import {
+  changeAlbum,
   loadInputs,
   record,
   recordAgain,
@@ -27,6 +38,7 @@ import {
   sideFromFile,
   startLevel,
   stop,
+  takeAlbum,
 } from "./vinylFlow";
 import "./vinyl.css";
 
@@ -34,9 +46,6 @@ type T = (key: string, values?: Record<string, string>) => string;
 
 /** The steps of a side in the order they are done. */
 const FLOW = ["Choose album", "Record", "Check cuts", "Clean", "Save"] as const;
-/** The step this page shows; the album is not chosen yet, so no step counts as done. */
-const NOW = 1;
-const DONE = 0;
 
 export function problemText(p: VinylProblem, t: T): string {
   switch (p) {
@@ -78,7 +87,8 @@ export function adviceText(level: LevelState | null, t: T): string {
   return t("Good level.");
 }
 
-function FlowSteps() {
+/** The steps in a row: done, now, still to come. */
+function FlowSteps({ now }: { now: number }) {
   const { t } = useTranslation();
   return (
     <nav className="flow" aria-label={t("Steps")}>
@@ -86,10 +96,10 @@ function FlowSteps() {
         {FLOW.map((step, i) => (
           <li
             key={step}
-            className={i < DONE ? "done" : i === NOW ? "now" : undefined}
-            aria-current={i === NOW ? "step" : undefined}
+            className={i < now ? "done" : i === now ? "now" : undefined}
+            aria-current={i === now ? "step" : undefined}
           >
-            {i < DONE ? <Check size={14} /> : i === NOW ? <Circle size={14} /> : null}
+            {i < now ? <Check size={14} /> : i === now ? <Circle size={14} /> : null}
             {t(step)}
             {i + 1 < FLOW.length && (
               <ChevronRight size={14} className="flow-sep" aria-hidden="true" />
@@ -196,15 +206,65 @@ function DoneView({ side, state }: { side: SideName; state: SideState }) {
   );
 }
 
+/** The album taken and the tracks of the side being recorded, as in the right column of the draft. */
+function AlbumBox() {
+  const { t } = useTranslation();
+  const album = useVinyl((s) => s.album);
+  const side = useVinyl((s) => s.side);
+  const recording = useVinyl((s) => sideState(s, s.side).phase === "recording");
+  const tracks = album?.sides.find((x) => x.name === side);
+  return (
+    <section className="vinyl-albumbox" aria-label={t("Album")}>
+      {album ? (
+        <>
+          <h3>{album.album}</h3>
+          <p className="muted">
+            {[album.artist, album.year, album.format, album.catalog, album.source]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {tracks && (
+            <table className="discogs-tracks">
+              <caption>{sideHeading(tracks, t)}</caption>
+              <tbody>
+                {tracks.tracks.map((tr) => (
+                  <tr key={`${tr.position}-${tr.title}`}>
+                    <td className="mono muted">{tr.position}</td>
+                    <td>{tr.title}</td>
+                    <td className="num">{tr.secs !== null ? fmtLen(tr.secs) : t("missing")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </>
+      ) : (
+        <p className="muted">
+          {t("Recording without an album: the sides are cut at their pauses.")}
+        </p>
+      )}
+      <button
+        type="button"
+        className="btn ghost"
+        disabled={recording}
+        onClick={() => void changeAlbum()}
+      >
+        <Disc size={16} />
+        {album ? t("Change album") : t("Choose album")}
+      </button>
+    </section>
+  );
+}
+
 function RecordPanel() {
   const { t } = useTranslation();
   const inputs = useVinyl((s) => s.inputs);
   const input = useVinyl((s) => s.input);
   const rate = useVinyl((s) => s.rate);
-  const phase = useVinyl((s) => s.sides[s.side].phase);
-  const recording = phase === "recording";
+  const recording = useVinyl((s) => sideState(s, s.side).phase === "recording");
   const restart = () => {
-    if (useVinyl.getState().sides[useVinyl.getState().side].phase === "level") void startLevel();
+    const s = useVinyl.getState();
+    if (sideState(s, s.side).phase === "level") void startLevel();
   };
   const options: [string, string][] = [
     ["", t("System default")],
@@ -215,6 +275,7 @@ function RecordPanel() {
   ];
   return (
     <div className="vinyl-panel">
+      <AlbumBox />
       <Select
         label={t("Input")}
         value={input ?? ""}
@@ -256,28 +317,62 @@ function RecordPanel() {
   );
 }
 
+/** The footer of the album step: what is shown, record without it, or take it. */
+function AlbumFooter() {
+  const { t } = useTranslation();
+  const search = useVinyl((s) => s.search);
+  const shown = search.found?.albums[search.index];
+  const summary = shown
+    ? [
+        `${shown.artist} – ${shown.album}`,
+        shown.format,
+        t("{0} tracks on {1} sides", {
+          0: String(shown.sides.reduce((n, x) => n + x.tracks.length, 0)),
+          1: String(shown.sides.length),
+        }),
+      ].join(" · ")
+    : "";
+  return (
+    <FooterBar summary={summary}>
+      <button type="button" className="btn" onClick={() => takeAlbum(false)}>
+        {t("Record without an album")}
+      </button>
+      <button
+        type="button"
+        className="btn primary"
+        disabled={!shown}
+        onClick={() => takeAlbum(true)}
+      >
+        <Check size={16} />
+        {t("Take this album")}
+      </button>
+    </FooterBar>
+  );
+}
+
 export function VinylPage() {
   const { t } = useTranslation();
+  const step = useVinyl((s) => s.step);
+  const album = useVinyl((s) => s.album);
   const side = useVinyl((s) => s.side);
-  const state = useVinyl((s) => s.sides[s.side]);
+  const state = useVinyl((s) => sideState(s, s.side));
   const level = useVinyl((s) => s.level);
   const problem = useVinyl((s) => s.problem);
   const inputs = useVinyl((s) => s.inputs);
 
-  // the inputs are listed and the test run starts when the page opens; it stops on leaving
+  // on the recording step the inputs are listed and the test run starts; it stops on leaving
   useEffect(() => {
+    if (step !== "record") return;
     void (async () => {
       if (useVinyl.getState().inputs === null) await loadInputs();
       const s = useVinyl.getState();
-      if (s.sides[s.side].phase === "idle" && s.problem !== "no_device") await startLevel();
+      if (sideState(s, s.side).phase === "idle" && s.problem !== "no_device") await startLevel();
     })();
     return () => {
       const s = useVinyl.getState();
-      if (s.sides[s.side].phase === "level") {
-        void stop();
-      }
+      if (sideState(s, s.side).phase === "level") void stop();
     };
-  }, []);
+  }, [step]);
 
   const recording = state.phase === "recording";
   const done = state.phase === "done";
@@ -285,8 +380,9 @@ export function VinylPage() {
     if (next === side || recording) return;
     void (async () => {
       await stop();
+      if (sideState(useVinyl.getState(), side).phase === "level") setSide(side, { phase: "idle" });
       useVinyl.setState({ side: next, level: null, problem: null });
-      if (useVinyl.getState().sides[next].phase !== "done") await startLevel();
+      if (sideState(useVinyl.getState(), next).phase !== "done") await startLevel();
     })();
   };
 
@@ -339,46 +435,55 @@ export function VinylPage() {
   return (
     <div className="page">
       <div className="page-main">
-        <PageHeader title={t("Vinyl & cassette")} page="vinyl" firstTile="record">
-          <Segmented
-            hiddenLabel={t("Side")}
-            value={side}
-            options={[
-              ["A", t("Side {0}", { 0: "A" })],
-              ["B", t("Side {0}", { 0: "B" })],
-            ]}
-            disabled={recording}
-            onChange={chooseSide}
-          />
+        <PageHeader
+          title={t("Vinyl & cassette")}
+          page={step === "record" ? "vinyl" : undefined}
+          firstTile="record"
+        >
+          {step === "record" && (
+            <Segmented
+              hiddenLabel={t("Side")}
+              value={side}
+              options={sideNames(album).map((n): [string, string] => [n, t("Side {0}", { 0: n })])}
+              disabled={recording}
+              onChange={chooseSide}
+            />
+          )}
         </PageHeader>
-        <FlowSteps />
+        <FlowSteps now={step === "album" ? 0 : 1} />
         <div className="content vinyl-content">
-          {problem && (
+          {problem && step === "record" && (
             <div className="vinyl-problem" role="alert">
               <X size={16} />
               <span>{problemText(problem, t)}</span>
             </div>
           )}
-          {body}
+          {step === "album" ? <AlbumSearch /> : body}
         </div>
-        <FooterBar
-          summary={
-            recording ? (
-              <span className="vinyl-rec">
-                <span className="vinyl-dot" aria-hidden="true" />
-                {t("Recording")} · {fmtLen(level?.secs ?? 0)}
-              </span>
-            ) : (
-              ""
-            )
-          }
-        >
-          {foot}
-        </FooterBar>
+        {step === "album" ? (
+          <AlbumFooter />
+        ) : (
+          <FooterBar
+            summary={
+              recording ? (
+                <span className="vinyl-rec">
+                  <span className="vinyl-dot" aria-hidden="true" />
+                  {t("Recording")} · {fmtLen(level?.secs ?? 0)}
+                </span>
+              ) : (
+                ""
+              )
+            }
+          >
+            {foot}
+          </FooterBar>
+        )}
       </div>
-      <SidePanel page="vinyl" titles={{ record: t("Recording") }}>
-        {() => <RecordPanel />}
-      </SidePanel>
+      {step === "record" && (
+        <SidePanel page="vinyl" titles={{ record: t("Recording") }}>
+          {() => <RecordPanel />}
+        </SidePanel>
+      )}
     </div>
   );
 }
