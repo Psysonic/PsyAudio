@@ -23,6 +23,7 @@ import {
   useVinyl,
 } from "../../store/vinyl";
 import { firstToCheck } from "./cuts";
+import { firstSpot, hasLengths } from "./spots";
 
 /** File types a side recorded elsewhere may have: lossless only. */
 export const SIDE_EXTENSIONS = ["wav", "flac", "aif", "aiff"];
@@ -198,7 +199,10 @@ export async function loadCheck(side: SideName): Promise<void> {
   try {
     const review = await vinylReview(path, sideLengths(side));
     if (sideState(useVinyl.getState(), side).check?.path !== path) return;
-    setCheck(side, { review, cuts: review.cuts, index: firstToCheck(review, review.cuts) });
+    const index = hasLengths(review)
+      ? firstToCheck(review, review.cuts)
+      : firstSpot(review, review.cuts);
+    setCheck(side, { review, cuts: review.cuts, index });
   } catch {
     if (sideState(useVinyl.getState(), side).check?.path === path) setCheck(side, { failed: true });
   }

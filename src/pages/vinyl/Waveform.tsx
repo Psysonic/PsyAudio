@@ -1,4 +1,11 @@
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { VinylGap } from "../../ipc/vinyl";
 
 /** Width of one bar and the space after it, in CSS pixels. */
@@ -19,6 +26,8 @@ export interface WaveformProps {
   className?: string;
   /** Called with the seconds under the pointer: on press, while dragging, on release. */
   onPointer?: (at: number, phase: "down" | "move" | "up", e: PointerEvent<HTMLDivElement>) => void;
+  /** Called with the seconds under the pointer on a double-click. */
+  onDouble?: (at: number, e: MouseEvent<HTMLDivElement>) => void;
   /** Marks, labels and the like laid over the waveform; positioned with {@link xOf}. */
   children?: ReactNode;
 }
@@ -60,6 +69,7 @@ export function Waveform({
   gaps,
   className,
   onPointer,
+  onDouble,
   children,
 }: WaveformProps) {
   const box = useRef<HTMLDivElement>(null);
@@ -121,12 +131,13 @@ export function Waveform({
     }
   }, [peaks, step, from, to, lit, gaps, size]);
 
-  const at = (e: PointerEvent<HTMLDivElement>) => {
+  const at = (e: MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     return from + ((e.clientX - r.left) / Math.max(1, r.width)) * (to - from);
   };
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: mouse use only; the slider around it takes the same actions from the keyboard
     <div
       ref={box}
       className={`waveform${className ? ` ${className}` : ""}`}
@@ -153,6 +164,7 @@ export function Waveform({
       onLostPointerCapture={() => {
         dragging.current = false;
       }}
+      onDoubleClick={(e) => onDouble?.(at(e), e)}
     >
       {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: the canvas only draws; it takes no focus */}
       <canvas ref={canvas} aria-hidden="true" />

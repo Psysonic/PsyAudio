@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Scissors,
   TriangleAlert,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -35,6 +36,8 @@ import {
   QUIET_S,
   snap,
 } from "./cuts";
+import { SpotChip, SpotList } from "./SpotList";
+import { addCut, hasLengths, spotAt, spotNear, spots, toggleSpot } from "./spots";
 import { acceptCuts, backToRecording, listen } from "./vinylFlow";
 import { Waveform, xOf } from "./Waveform";
 
@@ -125,12 +128,18 @@ export function CheckView() {
   const review = check?.review ?? null;
   const index = check?.index ?? 0;
   const cuts = check?.cuts ?? [];
-  const at = cuts[index];
+  // with the album's lengths the cuts are checked one by one; without, every spot is listed
+  const byLength = review === null || hasLengths(review);
+  const all = review && !byLength ? spots(review, cuts) : [];
+  const spot = byLength ? undefined : all[index];
+  const cutIndex = byLength ? index : spot?.on ? cuts.indexOf(spot.at) : -1;
+  const at = byLength ? cuts[index] : spot?.at;
 
   // the magnifier follows the cut chosen
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new choice moves the view
   useEffect(() => {
     if (!review || at === undefined) return setCenter(null);
+    if (!byLength) return setCenter(at);
     // the pause the cut belongs in is shown beside it, when both fit under the magnifier
     const pause = bestPause(review, cuts, index);
     setCenter(pause !== null && Math.abs(pause - at) < span * 0.7 ? (pause + at) / 2 : at);
@@ -162,7 +171,7 @@ export function CheckView() {
         {t("Reading side {0} …", { 0: side })}
       </p>
     );
-  if (cuts.length === 0 || at === undefined)
+  if (at === undefined)
     return (
       <p className="vinyl-reading" role="status">
         {t("This side has one track: nothing to cut.")}
@@ -172,21 +181,50 @@ export function CheckView() {
   const c = center ?? at;
   const from = Math.max(0, Math.min(review.secs - span, c - span / 2));
   const to = Math.min(review.secs, from + span);
-  const name = cutName(album, side, index);
-  const problem = cutProblem(review, cuts, index, trackName(album, side, index), t, lang);
-  const pause = bestPause(review, cuts, index);
+  const title = byLength
+    ? t("Cut {0} · {1}", { 0: String(index + 1), 1: cutName(album, side, index) })
+    : cutIndex >= 0
+      ? t("Cut {0} at {1}", { 0: String(cutIndex + 1), 1: atTime(at, lang) })
+      : t("Spot at {0}", { 0: atTime(at, lang) });
+  const problem = byLength
+    ? cutProblem(review, cuts, index, trackName(album, side, index), t, lang)
+    : null;
+  const pause = byLength ? bestPause(review, cuts, index) : null;
   const inBest = pause !== null && gapAt(review, at) === gapAt(review, pause);
+  const count = byLength ? cuts.length : all.length;
 
-  const setCuts = (next: number[]) => setCheck(side, { cuts: next });
-  const moveTo = (to: number, free = false) =>
-    setCuts(moveCut(review, cuts, index, snap(review, to, free)));
-  const choose = (i: number) =>
-    setCheck(side, { index: Math.max(0, Math.min(cuts.length - 1, i)) });
+  /** New cuts, with the choice on the spot where cut `moved` now lies. */
+  const setCuts = (next: number[], moved = cutIndex) => {
+    const n = next[moved];
+    setCheck(
+      side,
+      byLength || n === undefined ? { cuts: next } : { cuts: next, index: spotAt(review, next, n) },
+    );
+  };
+  const moveTo = (to: number, free = false) => {
+    if (cutIndex >= 0) setCuts(moveCut(review, cuts, cutIndex, snap(review, to, free)));
+  };
+  const choose = (i: number) => setCheck(side, { index: Math.max(0, Math.min(count - 1, i)) });
   const nudge = (by: number) => {
-    const next = moveCut(review, cuts, index, at + by);
+    if (cutIndex < 0) return;
+    const next = moveCut(review, cuts, cutIndex, at + by);
     setCuts(next);
-    const n = next[index] ?? at;
+    const n = next[cutIndex] ?? at;
     if (n < from || n > to) setCenter(n);
+  };
+  /** Without lengths: cut at the spot chosen, or no longer. */
+  const toggle = () => {
+    const next = toggleSpot(review, cuts, index);
+    setCheck(side, {
+      cuts: next,
+      index: Math.max(0, Math.min(index, spots(review, next).length - 1)),
+    });
+  };
+  /** Without lengths: a cut of one's own, chosen at once. */
+  const add = (s: number, free: boolean) => {
+    const next = addCut(review, cuts, s, free);
+    const added = next.find((x) => !cuts.includes(x));
+    if (added !== undefined) setCuts(next, next.indexOf(added));
   };
   const zoom = (dir: 1 | -1) => {
     const i = SPANS.indexOf(span) + dir;
@@ -209,8 +247,12 @@ export function CheckView() {
       g.end - g.start >= QUIET_S
         ? t("Pause {0} s", { 0: secs })
         : t("quiet spot {0} s", { 0: secs });
-    return g !== here && fitsIn(review, cuts, index, g) ? t("{0} · fits", { 0: base }) : base;
+    return byLength && g !== here && fitsIn(review, cuts, index, g)
+      ? t("{0} · fits", { 0: base })
+      : base;
   };
+  const near = (s: number, width: number, secs: number) =>
+    (Math.abs(s - at) / Math.max(1e-9, secs)) * width < 10;
 
   return (
     <div className="vinyl-check">
@@ -224,12 +266,9 @@ export function CheckView() {
           lit={[from, to]}
           onPointer={(s, phase, e) => {
             if (phase === "down") {
-              const near =
-                Math.abs(xOf(s, 0, review.secs) - xOf(at, 0, review.secs)) *
-                  e.currentTarget.clientWidth <
-                10;
-              setDragging(near ? "overview" : null);
-              if (!near) setCenter(s);
+              const grab = cutIndex >= 0 && near(s, e.currentTarget.clientWidth, review.secs);
+              setDragging(grab ? "overview" : null);
+              if (!grab) setCenter(s);
             } else if (dragging === "overview") moveTo(s, e.altKey);
             if (phase === "up") setDragging(null);
           }}
@@ -246,11 +285,21 @@ export function CheckView() {
             <span
               // biome-ignore lint/suspicious/noArrayIndexKey: a cut is known by its number
               key={i}
-              className={`vinyl-tick${i === index ? " on" : ""}`}
+              className={`vinyl-tick${i === cutIndex ? " on" : ""}`}
               style={{ left: `${xOf(x, 0, review.secs) * 100}%` }}
               aria-hidden="true"
             />
           ))}
+          {all.map((s, i) =>
+            s.on ? null : (
+              <span
+                key={s.at}
+                className={`vinyl-tick offered${i === index ? " on" : ""}`}
+                style={{ left: `${xOf(s.at, 0, review.secs) * 100}%` }}
+                aria-hidden="true"
+              />
+            ),
+          )}
         </Waveform>
         <div className="vinyl-axis" aria-hidden="true">
           {overviewTicks.map((s) => (
@@ -262,8 +311,10 @@ export function CheckView() {
       </div>
 
       <div className="vinyl-cut-head">
-        <h2>{t("Cut {0} · {1}", { 0: String(index + 1), 1: name })}</h2>
-        {problem ? (
+        <h2>{title}</h2>
+        {!byLength ? (
+          <SpotChip on={cutIndex >= 0} />
+        ) : problem ? (
           <span className="chip warn">
             <TriangleAlert size={12} aria-hidden="true" />
             {problem}
@@ -305,7 +356,7 @@ export function CheckView() {
         aria-valuemax={Math.round(review.secs)}
         aria-valuenow={Math.round(at * 10) / 10}
         aria-valuetext={atTime(at, lang)}
-        aria-label={t("Cut {0} · {1}", { 0: String(index + 1), 1: name })}
+        aria-label={title}
         aria-describedby="vinyl-check-keys"
         onKeyDown={(e) => {
           if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -313,9 +364,16 @@ export function CheckView() {
             const dir = e.key === "ArrowLeft" ? -1 : 1;
             if (e.shiftKey) nudge(dir * NUDGE);
             else choose(index + dir);
-          } else if (e.key === "p" || e.key === "P") {
+          } else if (byLength && (e.key === "p" || e.key === "P")) {
             e.preventDefault();
             if (pause !== null) moveTo(pause, true);
+          } else if (!byLength && e.key === "Enter") {
+            e.preventDefault();
+            toggle();
+          } else if (!byLength && (e.key === "n" || e.key === "N")) {
+            // a cut of one's own in the middle of the magnifier
+            e.preventDefault();
+            add((from + to) / 2, false);
           } else if (e.key === " ") {
             e.preventDefault();
             void listen(at);
@@ -334,26 +392,54 @@ export function CheckView() {
           to={to}
           gaps={shown.filter((g) => g !== here)}
           onPointer={(s, phase, e) => {
-            setDragging(phase === "up" ? null : "zoom");
-            moveTo(s, e.altKey);
+            if (byLength) {
+              setDragging(phase === "up" ? null : "zoom");
+              moveTo(s, e.altKey);
+            } else if (phase === "down") {
+              // without lengths a press only grabs the mark or picks the spot under it
+              const w = e.currentTarget.clientWidth;
+              if (cutIndex >= 0 && near(s, w, to - from)) setDragging("zoom");
+              else {
+                const i = spotNear(review, cuts, s, (10 / Math.max(1, w)) * (to - from));
+                if (i >= 0) choose(i);
+              }
+            } else if (dragging === "zoom") {
+              moveTo(s, e.altKey);
+              if (phase === "up") setDragging(null);
+            }
           }}
+          onDouble={byLength ? undefined : (s, e) => add(s, e.altKey)}
         >
           {shown
-            .filter((g) => g !== here)
+            // a pause with another cut in it shows that cut's number instead
+            .filter((g) => g !== here && !cuts.some((x) => x >= g.start && x <= g.end))
             .map((g) => (
               <span
                 key={g.start}
-                className={`vinyl-gap-label${fitsIn(review, cuts, index, g) ? " fits" : ""}`}
+                className={`vinyl-gap-label${byLength && fitsIn(review, cuts, index, g) ? " fits" : ""}`}
                 style={{ left: `${xOf((g.start + g.end) / 2, from, to) * 100}%` }}
               >
                 {label(g)}
               </span>
             ))}
+          {cuts.map((x, i) =>
+            i === cutIndex || x < from || x > to ? null : (
+              <span
+                // biome-ignore lint/suspicious/noArrayIndexKey: a cut is known by its number
+                key={i}
+                className="vinyl-mark other"
+                style={{ left: `${xOf(x, from, to) * 100}%` }}
+                aria-hidden="true"
+              >
+                <span className="vinyl-mark-n">{i + 1}</span>
+              </span>
+            ),
+          )}
           <span
-            className={`vinyl-mark${dragging === "zoom" ? " dragging" : ""}`}
+            className={`vinyl-mark${dragging === "zoom" ? " dragging" : ""}${cutIndex < 0 ? " offered" : ""}`}
             style={{ left: `${xOf(at, from, to) * 100}%` }}
           >
-            <span className="vinyl-mark-n">{index + 1}</span>
+            <span className="vinyl-mark-n">{cutIndex < 0 ? "+" : cutIndex + 1}</span>
             {here && <span className="vinyl-mark-label">{label(here)}</span>}
           </span>
         </Waveform>
@@ -365,7 +451,10 @@ export function CheckView() {
           ))}
         </div>
         <p className="sr-only" aria-live="polite">
-          {[t("Cut {0} at {1}", { 0: String(index + 1), 1: atTime(at, lang) }), problem]
+          {[
+            byLength ? t("Cut {0} at {1}", { 0: String(index + 1), 1: atTime(at, lang) }) : title,
+            byLength ? problem : cutIndex >= 0 ? t("cut here") : t("no cut"),
+          ]
             .filter(Boolean)
             .join(". ")}
         </p>
@@ -381,10 +470,10 @@ export function CheckView() {
           <ChevronLeft size={16} />
           {t("Previous cut")}
         </button>
-        <button type="button" className="btn" onClick={() => nudge(-NUDGE)}>
+        <button type="button" className="btn" disabled={cutIndex < 0} onClick={() => nudge(-NUDGE)}>
           {t("{0} s", { 0: signed(-NUDGE, lang) })}
         </button>
-        <button type="button" className="btn" onClick={() => nudge(NUDGE)}>
+        <button type="button" className="btn" disabled={cutIndex < 0} onClick={() => nudge(NUDGE)}>
           {t("{0} s", { 0: signed(NUDGE, lang) })}
         </button>
         <button type="button" className="btn" onClick={() => void listen(at)}>
@@ -394,33 +483,49 @@ export function CheckView() {
         <button
           type="button"
           className="btn"
-          disabled={index + 1 >= cuts.length}
+          disabled={index + 1 >= count}
           onClick={() => choose(index + 1)}
         >
           {t("Next cut")}
           <ChevronRight size={16} />
         </button>
-        <button
-          type="button"
-          className="btn primary vinyl-into"
-          disabled={pause === null || inBest}
-          onClick={() => pause !== null && moveTo(pause, true)}
-        >
-          <Scissors size={16} />
-          {t("Into the pause")}
-        </button>
+        {byLength ? (
+          <button
+            type="button"
+            className="btn primary vinyl-into"
+            disabled={pause === null || inBest}
+            onClick={() => pause !== null && moveTo(pause, true)}
+          >
+            <Scissors size={16} />
+            {t("Into the pause")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={`btn vinyl-into${cutIndex < 0 ? " primary" : ""}`}
+            onClick={toggle}
+          >
+            {cutIndex < 0 ? <Scissors size={16} /> : <X size={16} />}
+            {cutIndex < 0 ? t("Cut here") : t("No cut here")}
+          </button>
+        )}
       </div>
       <div className="vinyl-check-hints">
         <p className="hint-line muted">
-          {t(
-            "Drag the mark with the mouse, also in the overview. Alt keeps it from snapping to a pause.",
-          )}
+          {byLength
+            ? t(
+                "Drag the mark with the mouse, also in the overview. Alt keeps it from snapping to a pause.",
+              )
+            : t(
+                "Drag the mark with the mouse. Double-click into the waveform for a cut of your own.",
+              )}
         </p>
         <p id="vinyl-check-keys" className="hint-line muted vinyl-keys">
           <Keyboard size={14} aria-hidden="true" />
           <span>{t("← → choose")}</span>
           <span>{t("Shift + ← → 0.1 s")}</span>
-          <span>{t("P: into the pause")}</span>
+          <span>{byLength ? t("P: into the pause") : t("Enter: cut on or off")}</span>
+          {!byLength && <span>{t("N: new cut in the middle")}</span>}
           <span>{t("Space: listen")}</span>
           <span>{t("+ −: magnifier")}</span>
         </p>
@@ -436,6 +541,7 @@ export function CutList() {
   const { side, check, album } = useCheck();
   const review = check?.review;
   if (!check || !review) return null;
+  if (!hasLengths(review)) return <SpotList side={side} check={check} review={review} />;
   return (
     <div className="vinyl-cutlist">
       <ol>
@@ -497,10 +603,15 @@ export function CheckFooter() {
   );
   const summary =
     review && check
-      ? t("{0} of {1} cuts fit", {
-          0: String(fittingCount(review, check.cuts)),
-          1: String(check.cuts.length),
-        })
+      ? hasLengths(review)
+        ? t("{0} of {1} cuts fit", {
+            0: String(fittingCount(review, check.cuts)),
+            1: String(check.cuts.length),
+          })
+        : t("Cuts: {0} · tracks: {1}", {
+            0: String(check.cuts.length),
+            1: String(check.cuts.length + 1),
+          })
       : "";
   return (
     <FooterBar summary={check?.accepted ? t("Cuts taken") : summary}>

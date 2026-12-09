@@ -516,3 +516,70 @@
   margin: auto 0 0;
   padding-top: 16px;
 }
+
+/* without an album: spots that are only offered are drawn dashed */
+.vinyl-tick.offered {
+  width: 0;
+  margin-left: 0;
+  background: none;
+  border-left: 2px dashed var(--text-muted);
+}
+.vinyl-tick.offered.on {
+  border-left-color: var(--accent);
+}
+.vinyl-mark.offered {
+  width: 0;
+  margin-left: 0;
+  background: none;
+  border-left: 2px dashed var(--accent);
+}
+.vinyl-mark.offered .vinyl-mark-n {
+  border: 1px dashed var(--accent);
+  background: var(--wave-bg);
+  color: var(--accent);
+}
+.vinyl-spot {
+  padding: 0 0 0 12px;
+  cursor: default;
+}
+.vinyl-spot.offered {
+  border-style: dashed;
+  background: none;
+}
+.vinyl-spot input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.vinyl-spot-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px 10px 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vinyl-spot-pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* the other cuts under the magnifier */
+.vinyl-mark.other {
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text-muted);
+}
+.vinyl-mark.other .vinyl-mark-n {
+  background: var(--ctp-surface1);
+  color: var(--text-primary);
+}

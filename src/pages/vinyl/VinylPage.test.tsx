@@ -341,3 +341,86 @@ describe("checking the cuts on the page", () => {
     expect(signed(-24, "en")).toBe("-24.0");
   });
 });
+
+describe("checking the cuts of a side without an album", () => {
+  const review: VinylReview = {
+    secs: 252,
+    step: 0.02,
+    peaks: [],
+    start: 2,
+    end: 248,
+    speed: 1,
+    cuts: [103, 185],
+    gaps: [
+      { start: 0, end: 2 },
+      { start: 102, end: 104 },
+      { start: 150, end: 150.8 },
+      { start: 184, end: 186 },
+      { start: 248, end: 252 },
+    ],
+    expected: [null, null, null],
+  };
+  const path = "/home/user/tmp/PsyAudio side 1.wav";
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await act(() => i18n.changeLanguage("en"));
+    useSettings.getState().load({
+      temp_folder: "",
+      ui: { panel_open: {}, tile: {}, boxes_open: {} },
+    } as unknown as Settings);
+    useVinyl.setState({
+      ...initialVinyl(),
+      step: "check",
+      sides: {
+        A: {
+          phase: "done",
+          recorded: { path, secs: 252, rate: 48_000, channels: 2 },
+          clips: [],
+          fromFile: false,
+          check: { path, review, failed: false, cuts: review.cuts, index: 1, accepted: false },
+        },
+      },
+    });
+  });
+
+  const cuts = () => useVinyl.getState().sides.A?.check?.cuts;
+
+  it("lists every pause with a tick; the quiet spot is only offered", async () => {
+    await act(async () => {
+      render(<VinylPage />);
+    });
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes.map((b) => (b as HTMLInputElement).checked)).toEqual([true, false, true]);
+    expect(screen.getByRole("heading", { name: "Spot at 2:30.4" })).toBeInTheDocument();
+    expect(screen.getByText("Cuts: 2 · tracks: 3")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Cut at 2:30.4" }));
+    expect(cuts()).toEqual([103, 150.4, 185]);
+    expect(screen.getByText("Cuts: 3 · tracks: 4")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Cut at 1:43.0" }));
+    expect(cuts()).toEqual([150.4, 185]);
+  });
+
+  it("“cut here” and Enter switch the spot under the magnifier", async () => {
+    await act(async () => {
+      render(<VinylPage />);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cut here" }));
+    expect(cuts()).toEqual([103, 150.4, 185]);
+    expect(screen.getByRole("heading", { name: "Cut 2 at 2:30.4" })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "Enter" });
+    expect(cuts()).toEqual([103, 185]);
+    expect(screen.getByRole("button", { name: "Cut here" })).toBeInTheDocument();
+  });
+
+  it("N sets a cut of one's own in the middle of the magnifier", async () => {
+    await act(async () => {
+      render(<VinylPage />);
+    });
+    // the magnifier of 44 s shows 128.4 to 172.4 s around the quiet spot
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "n" });
+    expect(cuts()).toEqual([103, 150.4, 185]);
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight", shiftKey: true });
+    expect(cuts()?.[1]).toBeCloseTo(150.5, 5);
+  });
+});
