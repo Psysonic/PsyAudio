@@ -25,6 +25,12 @@ describe("Sidebar", () => {
     );
   });
 
+  it("vinyl_page_is_in_every_build", () => {
+    render(<Sidebar />);
+    fireEvent.click(screen.getByRole("button", { name: /Vinyl & cassette/ }));
+    expect(useUi.getState().page).toBe("vinyl");
+  });
+
   it("foot_shows_only_ffmpeg_not_the_version", () => {
     render(<Sidebar ffmpeg />);
     expect(screen.getByText("FFmpeg ready")).toBeInTheDocument();
