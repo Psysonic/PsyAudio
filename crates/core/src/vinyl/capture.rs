@@ -388,14 +388,14 @@ where
 mod tests {
     use super::*;
 
-    /// Linux records through PipeWire where it runs (cpal's default host then), with ALSA left
-    /// for systems without it; both must be built in.
+    /// Linux records through the sound server (PipeWire via its PulseAudio side, or PulseAudio)
+    /// where one runs, cpal's default host then, with ALSA left for systems without one. Both
+    /// must be built in; `available_hosts` would only list the ones running right now.
     #[cfg(target_os = "linux")]
     #[test]
-    fn linux_builds_the_pipewire_host_beside_alsa() {
-        let hosts = cpal::available_hosts();
-        assert!(hosts.contains(&cpal::HostId::PipeWire), "{hosts:?}");
-        assert!(hosts.contains(&cpal::HostId::Alsa), "{hosts:?}");
+    fn linux_builds_the_sound_server_host_beside_alsa() {
+        assert!(cpal::ALL_HOSTS.contains(&cpal::HostId::PulseAudio), "{:?}", cpal::ALL_HOSTS);
+        assert!(cpal::ALL_HOSTS.contains(&cpal::HostId::Alsa), "{:?}", cpal::ALL_HOSTS);
     }
 
     const fn offer(channels: u16, min_rate: u32, max_rate: u32, format: SampleFormat) -> Offer {
