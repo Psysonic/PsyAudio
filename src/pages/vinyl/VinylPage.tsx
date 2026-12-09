@@ -28,9 +28,12 @@ import {
 } from "../../store/vinyl";
 import { Hint, Segmented, Select } from "../../ui/controls";
 import { AlbumSearch, sideHeading } from "./AlbumSearch";
+import { CheckFooter, CheckView, CutList } from "./CheckView";
 import { LevelMeter } from "./LevelMeter";
 import {
   changeAlbum,
+  checkCuts,
+  chooseCheckSide,
   loadInputs,
   record,
   recordAgain,
@@ -425,7 +428,7 @@ export function VinylPage() {
           <RotateCcw size={16} />
           {t("Record again")}
         </button>
-        <button type="button" className="btn primary" disabled>
+        <button type="button" className="btn primary" onClick={() => void checkCuts()}>
           <ChevronRight size={16} />
           {t("Next: check cuts")}
         </button>
@@ -437,20 +440,20 @@ export function VinylPage() {
       <div className="page-main">
         <PageHeader
           title={t("Vinyl & cassette")}
-          page={step === "record" ? "vinyl" : undefined}
+          page={step !== "album" ? "vinyl" : undefined}
           firstTile="record"
         >
-          {step === "record" && (
+          {step !== "album" && (
             <Segmented
               hiddenLabel={t("Side")}
               value={side}
               options={sideNames(album).map((n): [string, string] => [n, t("Side {0}", { 0: n })])}
               disabled={recording}
-              onChange={chooseSide}
+              onChange={step === "check" ? (n) => void chooseCheckSide(n) : chooseSide}
             />
           )}
         </PageHeader>
-        <FlowSteps now={step === "album" ? 0 : 1} />
+        <FlowSteps now={step === "album" ? 0 : step === "record" ? 1 : 2} />
         <div className="content vinyl-content">
           {problem && step === "record" && (
             <div className="vinyl-problem" role="alert">
@@ -458,10 +461,12 @@ export function VinylPage() {
               <span>{problemText(problem, t)}</span>
             </div>
           )}
-          {step === "album" ? <AlbumSearch /> : body}
+          {step === "album" ? <AlbumSearch /> : step === "check" ? <CheckView /> : body}
         </div>
         {step === "album" ? (
           <AlbumFooter />
+        ) : step === "check" ? (
+          <CheckFooter />
         ) : (
           <FooterBar
             summary={
@@ -479,9 +484,12 @@ export function VinylPage() {
           </FooterBar>
         )}
       </div>
-      {step === "record" && (
-        <SidePanel page="vinyl" titles={{ record: t("Recording") }}>
-          {() => <RecordPanel />}
+      {step !== "album" && (
+        <SidePanel
+          page="vinyl"
+          titles={{ record: step === "check" ? t("Cuts · Side {0}", { 0: side }) : t("Recording") }}
+        >
+          {() => (step === "check" ? <CutList /> : <RecordPanel />)}
         </SidePanel>
       )}
     </div>

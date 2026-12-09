@@ -6,14 +6,29 @@ import type {
   MediaFilter,
   VinylInput,
   VinylProblem,
+  VinylReview,
   VinylSide,
 } from "../ipc/vinyl";
 
 /** "A", "B", "C" … as the album names its sides. */
 export type SideName = string;
 
-/** The step of the page: choosing the album, or recording its sides. */
-export type VinylStep = "album" | "record";
+/** The step of the page: choosing the album, recording its sides, checking their cuts. */
+export type VinylStep = "album" | "record" | "check";
+
+/** The check of a recorded side's cuts. */
+export interface CheckState {
+  /** The side file it belongs to: a new recording needs a new check. */
+  path: string;
+  /** The waveform and the cuts suggested; null while the side is read. */
+  review: VinylReview | null;
+  failed: boolean;
+  /** The cuts as moved, seconds into the side. */
+  cuts: number[];
+  /** The cut shown under the magnifier. */
+  index: number;
+  accepted: boolean;
+}
 
 export interface AlbumSearch {
   text: string;
@@ -35,6 +50,7 @@ export interface SideState {
   /** Seconds into the side where the recording clipped. */
   clips: number[];
   fromFile: boolean;
+  check: CheckState | null;
 }
 
 export interface LevelState {
@@ -73,6 +89,7 @@ export const emptySide = (): SideState => ({
   recorded: null,
   clips: [],
   fromFile: false,
+  check: null,
 });
 
 export const initialVinyl = (): VinylState => ({
@@ -106,6 +123,20 @@ export function sideNames(album: Album | null): SideName[] {
 /** The state of a side; a side not touched yet is empty. */
 export function sideState(s: VinylState, side: SideName): SideState {
   return s.sides[side] ?? emptySide();
+}
+
+/** The check of a side, when it belongs to the side as recorded now. */
+export function currentCheck(s: SideState): CheckState | null {
+  return s.check && s.recorded && s.check.path === s.recorded.path ? s.check : null;
+}
+
+/** Changes the check of one side. */
+export function setCheck(side: SideName, change: Partial<CheckState>) {
+  useVinyl.setState((s) => {
+    const state = sideState(s, side);
+    if (!state.check) return {};
+    return { sides: { ...s.sides, [side]: { ...state, check: { ...state.check, ...change } } } };
+  });
 }
 
 /** Changes the state of one side. */

@@ -51,6 +51,8 @@
     "allow-vinyl-side-from-file",
     "allow-vinyl-discard",
     "allow-vinyl-search-album",
+    "allow-vinyl-review",
+    "allow-vinyl-snippet",
     "allow-search-discogs",
     "allow-verify-discogs-token",
     "allow-open-discogs-tokens",

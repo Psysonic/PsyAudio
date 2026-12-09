@@ -121,3 +121,36 @@ export function vinylSearchAlbum(
 ): Promise<AlbumsFound> {
   return invoke<AlbumsFound>("vinyl_search_album", { settings, text, media });
 }
+
+export interface VinylGap {
+  start: number;
+  end: number;
+}
+
+/** A recorded side with its waveform and the cuts suggested. */
+export interface VinylReview {
+  secs: number;
+  /** Seconds per waveform value. */
+  step: number;
+  /** Loudest sample of every step, 0 to 255. */
+  peaks: number[];
+  /** Where the music starts and ends, after the lead-in and before the run-out groove. */
+  start: number;
+  end: number;
+  speed: number;
+  cuts: number[];
+  /** Every pause found, lead-in and run-out included. */
+  gaps: VinylGap[];
+  /** Per track: the album length at the side's speed. */
+  expected: (number | null)[];
+}
+
+/** Reads a side and suggests its cuts for the album lengths of its tracks (empty: no album). */
+export function vinylReview(path: string, lengths: (number | null)[]): Promise<VinylReview> {
+  return invoke<VinylReview>("vinyl_review", { path, lengths });
+}
+
+/** Seconds `from` to `to` of a side as WAV bytes. */
+export function vinylSnippet(path: string, from: number, to: number): Promise<ArrayBuffer> {
+  return invoke<ArrayBuffer>("vinyl_snippet", { path, from, to });
+}

@@ -40,6 +40,8 @@ const COMMANDS: &[&str] = &[
     "vinyl_side_from_file",
     "vinyl_discard",
     "vinyl_search_album",
+    "vinyl_review",
+    "vinyl_snippet",
     "search_discogs",
     "verify_discogs_token",
     "open_discogs_tokens",

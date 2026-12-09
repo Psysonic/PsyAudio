@@ -6,7 +6,9 @@ use psyaudio_core::settings::Settings;
 use psyaudio_core::vinyl::album::{self, Album, Media};
 use psyaudio_core::vinyl::capture::{self, CaptureError, Done, Event, Recorder, Update};
 use psyaudio_core::vinyl::meter::Advice;
+use psyaudio_core::vinyl::review::{self, Review};
 use psyaudio_core::vinyl::side::{self, Side, SideError};
+use psyaudio_core::vinyl::wave;
 use serde::Serialize;
 use std::path::Path;
 use std::sync::Mutex;
@@ -276,6 +278,77 @@ pub async fn vinyl_search_album(settings: Settings, text: String, media: String)
     })
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct GapView {
+    pub start: f64,
+    pub end: f64,
+}
+
+/// A side ready for checking its cuts: the waveform and the cuts suggested.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ReviewView {
+    pub secs: f64,
+    /// Seconds per waveform value.
+    pub step: f64,
+    /// Loudest sample of every step, 0 to 255.
+    pub peaks: Vec<u8>,
+    pub start: f64,
+    pub end: f64,
+    pub speed: f64,
+    pub cuts: Vec<f64>,
+    pub gaps: Vec<GapView>,
+    pub expected: Vec<Option<f64>>,
+}
+
+impl ReviewView {
+    fn new(w: wave::Wave, r: Review) -> Self {
+        ReviewView {
+            secs: w.secs,
+            step: wave::STEP,
+            peaks: w.peaks,
+            start: r.start,
+            end: r.end,
+            speed: r.speed,
+            cuts: r.cuts,
+            gaps: r.gaps.iter().map(|g| GapView { start: g.start, end: g.end }).collect(),
+            expected: r.expected,
+        }
+    }
+}
+
+/// Reads a recorded side and suggests its cuts for the album `lengths` of its tracks (empty
+/// without an album).
+#[tauri::command]
+pub async fn vinyl_review(path: String, lengths: Vec<Option<f64>>) -> Result<ReviewView, Problem> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let w = wave::read(Path::new(&path)).map_err(|why| {
+            eprintln!("reading the side: {why}");
+            Problem::Unreadable
+        })?;
+        let r = review::review(&w.levels, w.secs, &lengths);
+        Ok(ReviewView::new(w, r))
+    })
+    .await
+    .map_err(|_| Problem::Other)?
+}
+
+/// Longest stretch played around a cut.
+const SNIPPET_MAX: f64 = 30.0;
+
+/// The seconds `from` to `to` of a side as a WAV, to listen to around a cut.
+#[tauri::command]
+pub async fn vinyl_snippet(path: String, from: f64, to: f64) -> Result<tauri::ipc::Response, Problem> {
+    let to = to.min(from + SNIPPET_MAX);
+    tauri::async_runtime::spawn_blocking(move || wave::snippet(Path::new(&path), from, to))
+        .await
+        .map_err(|_| Problem::Other)?
+        .map(tauri::ipc::Response::new)
+        .map_err(|why| {
+            eprintln!("playing the side: {why}");
+            Problem::Unreadable
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -330,5 +403,24 @@ mod tests {
         assert_eq!(v["missing_lengths"], 1);
         assert_eq!(v["sides"][0]["tracks"][0]["position"], "A1");
         assert!(v["sides"][0]["tracks"][0]["secs"].is_null());
+    }
+
+    #[test]
+    fn a_review_reaches_the_window_with_its_waveform_and_pauses() {
+        use psyaudio_core::vinyl::gaps::Gap;
+        let w = wave::Wave { secs: 10.0, rate: 48_000, channels: 2, levels: vec![], peaks: vec![0, 128, 255] };
+        let r = Review {
+            start: 1.0,
+            end: 9.0,
+            speed: 1.0,
+            cuts: vec![5.0],
+            gaps: vec![Gap { start: 4.0, end: 6.0, depth_db: 40.0 }],
+            expected: vec![Some(4.0), None],
+        };
+        let v = serde_json::to_value(ReviewView::new(w, r)).unwrap();
+        assert_eq!(v["peaks"], serde_json::json!([0, 128, 255]));
+        assert_eq!(v["step"], wave::STEP);
+        assert_eq!(v["gaps"][0], serde_json::json!({ "start": 4.0, "end": 6.0 }));
+        assert!(v["expected"][1].is_null());
     }
 }

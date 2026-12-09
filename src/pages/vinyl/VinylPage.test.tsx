@@ -11,14 +11,17 @@ vi.mock("../../ipc/vinyl", () => ({
   vinylSideFromFile: vi.fn(),
   vinylDiscard: vi.fn(() => Promise.resolve()),
   vinylSearchAlbum: vi.fn(),
+  vinylReview: vi.fn(),
+  vinylSnippet: vi.fn(),
 }));
 
 import { i18n } from "../../i18n";
 import type { Settings } from "../../ipc/bindings/Settings";
-import { type Album, vinylSearchAlbum, vinylStart } from "../../ipc/vinyl";
+import { type Album, type VinylReview, vinylSearchAlbum, vinylStart } from "../../ipc/vinyl";
 import { useSettings } from "../../store/settings";
 import { initialVinyl, setSide, useVinyl } from "../../store/vinyl";
 import { sideHeading } from "./AlbumSearch";
+import { atTime, signed } from "./CheckView";
 import { LevelMeter, meterPos } from "./LevelMeter";
 import { VinylPage } from "./VinylPage";
 
@@ -249,5 +252,92 @@ describe("choosing the album", () => {
       k.replace(/\{(\w+)\}/g, (_, n: string) => v?.[n] ?? "");
     expect(sideHeading(album.sides[0], t)).toBe("Side A · 3:42");
     expect(sideHeading(album.sides[1], t)).toBe("Side B · 4:05 without B2");
+  });
+});
+
+describe("checking the cuts on the page", () => {
+  const review: VinylReview = {
+    secs: 252,
+    step: 0.02,
+    peaks: [],
+    start: 2,
+    end: 248,
+    speed: 1,
+    cuts: [103, 150.4],
+    gaps: [
+      { start: 0, end: 2 },
+      { start: 102, end: 104 },
+      { start: 150, end: 150.8 },
+      { start: 184, end: 186 },
+      { start: 248, end: 252 },
+    ],
+    expected: [100, 80, 62],
+  };
+  const path = "/home/user/tmp/PsyAudio side 1.wav";
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    await act(() => i18n.changeLanguage("en"));
+    useSettings.getState().load({
+      temp_folder: "",
+      ui: { panel_open: {}, tile: {}, boxes_open: {} },
+    } as unknown as Settings);
+    useVinyl.setState({
+      ...initialVinyl(),
+      step: "check",
+      sides: {
+        A: {
+          phase: "done",
+          recorded: { path, secs: 252, rate: 48_000, channels: 2 },
+          clips: [],
+          fromFile: false,
+          check: { path, review, failed: false, cuts: review.cuts, index: 1, accepted: false },
+        },
+      },
+    });
+  });
+
+  it("the cut that does not fit says why, and “into the pause” fixes it", async () => {
+    await act(async () => {
+      render(<VinylPage />);
+    });
+    expect(screen.getByRole("heading", { name: "Cut 2 · 2 → 3" })).toBeInTheDocument();
+    expect(screen.getByText("2 would be 34.0 s too short")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 cuts fit")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Into the pause" }));
+    expect(screen.getByText("2 of 2 cuts fit")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Into the pause" })).toBeDisabled();
+  });
+
+  it("the arrow keys choose a cut, with Shift they move it", async () => {
+    await act(async () => {
+      render(<VinylPage />);
+    });
+    const mark = screen.getByRole("slider", { name: "Cut 2 · 2 → 3" });
+    fireEvent.keyDown(mark, { key: "ArrowLeft" });
+    expect(screen.getByRole("slider", { name: "Cut 1 · 1 → 2" })).toHaveAttribute(
+      "aria-valuetext",
+      "1:43.0",
+    );
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight", shiftKey: true });
+    expect(screen.getByRole("slider")).toHaveAttribute("aria-valuetext", "1:43.1");
+  });
+
+  it("the list in the right column chooses a cut", async () => {
+    await act(async () => {
+      render(<VinylPage />);
+    });
+    const cards = screen.getAllByRole("button", { name: /→/ });
+    expect(cards).toHaveLength(2);
+    expect(cards[1]).toHaveAttribute("aria-current", "true");
+    fireEvent.click(cards[0]);
+    expect(screen.getByRole("heading", { name: "Cut 1 · 1 → 2" })).toBeInTheDocument();
+  });
+
+  it("times and lengths are written in the reader's language", () => {
+    expect(atTime(775.44, "de")).toBe("12:55,4");
+    expect(atTime(59.96, "en")).toBe("1:00.0");
+    expect(signed(0.2, "de")).toBe("+0,2");
+    expect(signed(-24, "en")).toBe("-24.0");
   });
 });
