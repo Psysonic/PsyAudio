@@ -598,9 +598,6 @@ export function CheckFooter() {
   const { t } = useTranslation();
   const { check } = useCheck();
   const review = check?.review;
-  const allDone = useVinyl((s) =>
-    Object.values(s.sides).every((x) => x.recorded === null || currentCheck(x)?.accepted),
-  );
   const summary =
     review && check
       ? hasLengths(review)
@@ -619,22 +616,10 @@ export function CheckFooter() {
         <RefreshCw size={16} />
         {t("Record again")}
       </button>
-      {check?.accepted && allDone ? (
-        <button type="button" className="btn primary" disabled>
-          <ChevronRight size={16} />
-          {t("Next: clean")}
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="btn primary"
-          disabled={!review}
-          onClick={() => void acceptCuts()}
-        >
-          <Check size={16} />
-          {t("Take the cuts")}
-        </button>
-      )}
+      <button type="button" className="btn primary" disabled={!review} onClick={() => acceptCuts()}>
+        <Check size={16} />
+        {t("Take the cuts")}
+      </button>
     </FooterBar>
   );
 }

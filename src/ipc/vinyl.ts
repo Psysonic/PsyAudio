@@ -25,6 +25,7 @@ export type VinylProblem =
   | "unreadable"
   | "lossy"
   | "running"
+  | "no_ffmpeg"
   | "other";
 
 export type LevelAdvice = "too_quiet" | "good" | "loud" | "over";
@@ -143,6 +144,8 @@ export interface VinylReview {
   gaps: VinylGap[];
   /** Per track: the album length at the side's speed. */
   expected: (number | null)[];
+  /** Clicks found in every second of the side. */
+  clicks: number[];
 }
 
 /** Reads a side and suggests its cuts for the album lengths of its tracks (empty: no album). */
@@ -153,4 +156,101 @@ export function vinylReview(path: string, lengths: (number | null)[]): Promise<V
 /** Seconds `from` to `to` of a side as WAV bytes. */
 export function vinylSnippet(path: string, from: number, to: number): Promise<ArrayBuffer> {
   return invoke<ArrayBuffer>("vinyl_snippet", { path, from, to });
+}
+
+/** What the cleaning does: clicks removed (0 off, 1 light to 3 strong), hiss lowered by dB (0 off). */
+export interface CleanSettings {
+  declick: number;
+  denoise_db: number;
+}
+
+/** The seconds `from` to `to` of a side, cleaned, as a WAV to listen to. */
+export function vinylCleanSample(
+  settings: Settings,
+  path: string,
+  from: number,
+  to: number,
+  clean: CleanSettings,
+): Promise<ArrayBuffer> {
+  return invoke<ArrayBuffer>("vinyl_clean_sample", { settings, path, from, to, clean });
+}
+
+/** File names number the tracks as on the record (A1, A2) or through the album (01, 02). */
+export type Numbering = "position" | "running";
+
+export interface SaveAlbum {
+  artist: string;
+  album: string;
+  year: string;
+  label: string;
+  catalog: string;
+  /** Tracks of all sides together. */
+  total: number;
+}
+
+export interface SaveTrack {
+  position: string;
+  title: string;
+  artist: string;
+  /** Counted through the album, from 1. */
+  number: number;
+  from: number;
+  to: number;
+  clean: boolean;
+}
+
+export interface SaveNotes {
+  side: string;
+  source: string;
+  rate: number;
+  channels: number;
+  speed: number | null;
+}
+
+export type SaveEvent =
+  | { kind: "Progress"; row: number; fraction: number }
+  | { kind: "TrackDone"; row: number; problem: string | null }
+  | {
+      kind: "Finished";
+      saved: number;
+      failed: number;
+      cancelled: boolean;
+      folder: string | null;
+      raw_removed: boolean;
+    };
+
+export interface SaveRequest {
+  path: string;
+  album: SaveAlbum;
+  releaseId: string;
+  tracks: SaveTrack[];
+  numbering: Numbering;
+  clean: CleanSettings;
+  notes: SaveNotes;
+  keepRaw: boolean;
+}
+
+/** Saves the tracks of a side with the CD ripper's format, folder and naming. */
+export function vinylSave(
+  settings: Settings,
+  r: SaveRequest,
+  onEvent: (e: SaveEvent) => void,
+): Promise<void> {
+  const on = new Channel<SaveEvent>();
+  on.onmessage = onEvent;
+  return invoke<void>("vinyl_save", { settings, ...r, on });
+}
+
+export function vinylCancelSave(): Promise<void> {
+  return invoke<void>("vinyl_cancel_save");
+}
+
+/** Where a track would be saved with the CD ripper's folder, naming and format. */
+export function vinylPreviewName(
+  settings: Settings,
+  album: SaveAlbum,
+  track: SaveTrack,
+  numbering: Numbering,
+): Promise<string | null> {
+  return invoke<string | null>("vinyl_preview_name", { settings, album, track, numbering });
 }

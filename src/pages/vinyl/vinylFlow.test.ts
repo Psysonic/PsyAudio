@@ -10,6 +10,7 @@ vi.mock("../../ipc/vinyl", () => ({
   vinylSearchAlbum: vi.fn(),
   vinylReview: vi.fn(),
   vinylSnippet: vi.fn(),
+  vinylCleanSample: vi.fn(() => Promise.resolve(new ArrayBuffer(0))),
 }));
 
 import { open } from "@tauri-apps/plugin-dialog";
@@ -168,6 +169,7 @@ const review: VinylReview = {
     { start: 184, end: 186 },
   ],
   expected: [100, 80, 62],
+  clicks: Array.from({ length: 252 }, (_, s) => (s >= 120 && s < 125 ? 4 : 0)),
 };
 
 describe("checking the cuts", () => {
@@ -219,18 +221,15 @@ describe("checking the cuts", () => {
     expect(vinylReview).toHaveBeenCalledTimes(2);
   });
 
-  it("taking the cuts goes on to the next recorded side, then to recording one that is not", async () => {
+  it("taking the cuts goes on to cleaning the side, with the sample at the most clicks", async () => {
     useVinyl.setState({ sides: { A: recorded("A"), B: recorded("B", "/home/user/tmp/b.wav") } });
     await checkCuts();
-    await acceptCuts();
-    expect(useVinyl.getState()).toMatchObject({ side: "B", step: "check" });
-    expect(currentCheck(sideState(useVinyl.getState(), "A"))?.accepted).toBe(true);
-    useVinyl.setState((s) => ({
-      sides: { ...s.sides, B: { ...s.sides.B, recorded: null, phase: "idle" } },
-    }));
-    useVinyl.setState({ side: "A" });
-    await acceptCuts();
-    expect(useVinyl.getState()).toMatchObject({ side: "B", step: "record" });
+    acceptCuts();
+    const s = useVinyl.getState();
+    expect(s).toMatchObject({ side: "A", step: "clean" });
+    expect(currentCheck(sideState(s, "A"))?.accepted).toBe(true);
+    expect(sideState(s, "A").ticks).toEqual([true, true, true]);
+    expect(s.cleaning.sample).toBe(115);
   });
 
   it("a side that cannot be read says so", async () => {

@@ -22,6 +22,7 @@ import {
   sideState,
   useVinyl,
 } from "../../store/vinyl";
+import { goClean } from "./cleanFlow";
 import { firstToCheck } from "./cuts";
 import { firstSpot, hasLengths } from "./spots";
 
@@ -226,22 +227,11 @@ export function backToRecording(): void {
   useVinyl.setState({ step: "record" });
 }
 
-/**
- * The cuts of the current side are taken; on to the next side not checked yet: one recorded
- * stays in this step, one not recorded yet goes back to recording.
- */
-export async function acceptCuts(): Promise<void> {
+/** The cuts of the current side are taken; on to cleaning it. */
+export function acceptCuts(): void {
   const s = useVinyl.getState();
   setCheck(s.side, { accepted: true });
-  const names = sideNames(s.album);
-  const after = [
-    ...names.slice(names.indexOf(s.side) + 1),
-    ...names.slice(0, names.indexOf(s.side)),
-  ];
-  const open = after.find((n) => !currentCheck(sideState(useVinyl.getState(), n))?.accepted);
-  if (!open) return;
-  if (sideState(useVinyl.getState(), open).recorded) await chooseCheckSide(open);
-  else useVinyl.setState({ side: open, step: "record" });
+  goClean();
 }
 
 /** Seconds played before and after a cut. */

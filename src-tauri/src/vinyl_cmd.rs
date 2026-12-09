@@ -1,17 +1,20 @@
 //! Vinyl and cassette: the inputs of the computer, the test run for leveling, the recording of
-//! a side, and a side taken from a file recorded elsewhere.
+//! a side, a side taken from a file recorded elsewhere, checking its cuts, cleaning and saving.
 
 use crate::state::AppState;
 use psyaudio_core::settings::Settings;
 use psyaudio_core::vinyl::album::{self, Album, Media};
 use psyaudio_core::vinyl::capture::{self, CaptureError, Done, Event, Recorder, Update};
+use psyaudio_core::vinyl::clean::{self, Clean};
 use psyaudio_core::vinyl::meter::Advice;
 use psyaudio_core::vinyl::review::{self, Review};
+use psyaudio_core::vinyl::save::{self, AlbumInfo, Notes, Numbering, SaveJob, SaveMsg, SaveTrack};
 use psyaudio_core::vinyl::side::{self, Side, SideError};
 use psyaudio_core::vinyl::wave;
 use serde::Serialize;
-use std::path::Path;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager};
 
@@ -19,6 +22,8 @@ use tauri::{AppHandle, Manager};
 #[derive(Default)]
 pub struct VinylState {
     recorder: Mutex<Option<Recorder>>,
+    /// Stops the save running, if one runs.
+    saving: Mutex<Option<Arc<AtomicBool>>>,
 }
 
 /// Why something failed, as a word the window turns into a sentence in the reader's language.
@@ -32,6 +37,7 @@ pub enum Problem {
     Unreadable,
     Lossy,
     Running,
+    NoFfmpeg,
     Other,
 }
 
@@ -298,6 +304,8 @@ pub struct ReviewView {
     pub cuts: Vec<f64>,
     pub gaps: Vec<GapView>,
     pub expected: Vec<Option<f64>>,
+    /// Clicks found in every second of the side.
+    pub clicks: Vec<u16>,
 }
 
 impl ReviewView {
@@ -312,6 +320,7 @@ impl ReviewView {
             cuts: r.cuts,
             gaps: r.gaps.iter().map(|g| GapView { start: g.start, end: g.end }).collect(),
             expected: r.expected,
+            clicks: w.clicks,
         }
     }
 }
@@ -349,6 +358,143 @@ pub async fn vinyl_snippet(path: String, from: f64, to: f64) -> Result<tauri::ip
         })
 }
 
+/// Longest listening sample of the cleaning.
+const SAMPLE_MAX: f64 = 15.0;
+
+fn ffmpeg_path(app: &AppHandle, settings: &Settings) -> Result<PathBuf, Problem> {
+    let state = app.state::<AppState>();
+    let tools = crate::tools_cmd::ffmpeg(&state, &settings.tools.ffmpeg, false);
+    tools.set.for_decode().map(|f| f.path.clone()).ok_or(Problem::NoFfmpeg)
+}
+
+/// The seconds `from` to `to` of a side cleaned as `clean` says, as a WAV to listen to.
+#[tauri::command]
+pub async fn vinyl_clean_sample(app: AppHandle, settings: Settings, path: String, from: f64, to: f64, clean: Clean) -> Result<tauri::ipc::Response, Problem> {
+    let ffmpeg = ffmpeg_path(&app, &settings)?;
+    let to = to.min(from + SAMPLE_MAX);
+    let dir = settings.temp_dir();
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = std::fs::create_dir_all(&dir);
+        let out = dir.join("PsyAudio cleaning sample.wav");
+        let filter = clean::filter(clean);
+        clean::extract(&ffmpeg, Path::new(&path), from, to, filter.as_deref(), &out, &AtomicBool::new(false))?;
+        let bytes = std::fs::read(&out).map_err(|e| e.to_string());
+        let _ = std::fs::remove_file(&out);
+        bytes
+    })
+    .await
+    .map_err(|_| Problem::Other)?
+    .map(tauri::ipc::Response::new)
+    .map_err(|why| {
+        eprintln!("cleaning sample: {why}");
+        Problem::Other
+    })
+}
+
+/// Saves the tracks of a side with the CD ripper's format, folder and naming; events by row on
+/// `on`. The album cover comes from MusicBrainz for a MusicBrainz release.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub fn vinyl_save(
+    app: AppHandle,
+    settings: Settings,
+    path: String,
+    album: AlbumInfo,
+    release_id: String,
+    tracks: Vec<SaveTrack>,
+    numbering: Numbering,
+    clean: Clean,
+    notes: Notes,
+    keep_raw: bool,
+    on: Channel<SaveMsg>,
+) -> Result<(), String> {
+    use psyaudio_core::convert;
+    use psyaudio_core::encode::{self, Env};
+    use psyaudio_core::settings::OutputMode;
+    let state = app.state::<AppState>();
+    let mut slot = state.vinyl.saving.lock().unwrap_or_else(|e| e.into_inner());
+    if slot.is_some() {
+        return Err(psyaudio_core::i18n::t("A side is being saved – wait for it or cancel it").into());
+    }
+    if tracks.is_empty() {
+        return Err(psyaudio_core::i18n::t("No tracks selected").into());
+    }
+    let ffmpeg = ffmpeg_path(&app, &settings).map_err(|_| psyaudio_core::i18n::t("FFmpeg is missing").to_string())?;
+    let codec = settings.rip_codec;
+    let tools = crate::tools_cmd::ffmpeg(&state, &settings.tools.ffmpeg, false);
+    let env = Env { ffmpeg: &tools.set, tools: &settings.tools, temp: Path::new("") };
+    if let Some(m) = encode::plan_requirement(codec, &settings.enc, &env) {
+        return Err(m);
+    }
+    let mut plan = convert::plan_from_settings(&settings, codec, tools.set.clone());
+    plan.output_mode = OutputMode::SingleFolder;
+    plan.output_folder = PathBuf::from(&settings.rip_folder);
+    if let Some(m) = convert::output_location_problem(&plan.output_folder) {
+        return Err(m);
+    }
+    plan.scheme = settings.rip.name_scheme.clone();
+    plan.overwrite = true;
+    plan.copy_art = settings.rip.embed_art;
+    plan.copy_tags = true;
+    plan.threads = 1;
+    let cancel = Arc::new(AtomicBool::new(false));
+    *slot = Some(cancel.clone());
+    drop(slot);
+    let wants_cover = settings.rip.embed_art || settings.rip.folder_jpg;
+    let folder_art = settings.rip.folder_jpg.then_some(settings.rip.folder_art);
+    let temp = settings.temp_dir();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let cover = if wants_cover { psyaudio_core::cdrip::cover_art(&release_id) } else { None };
+        let job = SaveJob { plan, ffmpeg, side: PathBuf::from(path), temp, album, tracks, numbering, clean, notes, cover, folder_art, keep_raw };
+        save::save_thread(job, cancel, tx);
+    });
+    let app2 = app.clone();
+    std::thread::spawn(move || {
+        psyaudio_core::integration::keep_awake(true);
+        for m in rx {
+            let finished = matches!(m, SaveMsg::Finished { .. });
+            let _ = on.send(m);
+            if finished {
+                break;
+            }
+        }
+        {
+            let state = app2.state::<AppState>();
+            let mut slot = state.vinyl.saving.lock().unwrap_or_else(|e| e.into_inner());
+            *slot = None;
+        }
+        psyaudio_core::integration::keep_awake(false);
+    });
+    Ok(())
+}
+
+/// Where a track of the side would be saved with the CD ripper's folder, naming and format.
+#[tauri::command]
+pub fn vinyl_preview_name(settings: Settings, album: AlbumInfo, track: SaveTrack, numbering: Numbering) -> Option<String> {
+    use psyaudio_core::convert;
+    use psyaudio_core::ffmpeg::FfmpegSet;
+    use psyaudio_core::settings::OutputMode;
+    let mut plan = convert::plan_from_settings(&settings, settings.rip_codec, FfmpegSet::default());
+    plan.output_mode = OutputMode::SingleFolder;
+    plan.output_folder = PathBuf::from(&settings.rip_folder);
+    plan.scheme = settings.rip.name_scheme.clone();
+    let codec = *plan.outputs().first()?;
+    let tg = save::tags_for(&album, &track, numbering);
+    let src = PathBuf::from("PsyAudio track 01.wav");
+    Some(plan.destination(&src, None, &tg, &psyaudio_core::tags::Info::default(), codec, None).to_string_lossy().into_owned())
+}
+
+/// Stops the running save after the track being written.
+#[tauri::command]
+pub fn vinyl_cancel_save(app: AppHandle) {
+    let state = app.state::<AppState>();
+    let running = state.vinyl.saving.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    if let Some(c) = running {
+        c.store(true, Ordering::Relaxed);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -371,6 +517,18 @@ mod tests {
     fn a_failed_start_reaches_the_window_as_a_word() {
         assert_eq!(serde_json::to_value(problem(&CaptureError::Denied)).unwrap(), "denied");
         assert_eq!(serde_json::to_value(Problem::Lossy).unwrap(), "lossy");
+    }
+
+    #[test]
+    fn the_name_preview_numbers_a_track_as_chosen() {
+        let mut settings = Settings { rip_folder: "/home/user/Music".into(), ..Settings::default() };
+        settings.rip.name_scheme = ["album", "/", "track", " - ", "title"].iter().map(|s| s.to_string()).collect();
+        let album = AlbumInfo { artist: "Band".into(), album: "Album".into(), total: 10, ..AlbumInfo::default() };
+        let track = SaveTrack { position: "B1".into(), title: "One".into(), artist: String::new(), number: 6, from: 0.0, to: 1.0, clean: true };
+        let by_side = vinyl_preview_name(settings.clone(), album.clone(), track.clone(), Numbering::Position).unwrap();
+        assert!(by_side.replace('\\', "/").ends_with("Album/B1 - One.flac"), "{by_side}");
+        let through = vinyl_preview_name(settings, album, track, Numbering::Running).unwrap();
+        assert!(through.replace('\\', "/").ends_with("Album/06 - One.flac"), "{through}");
     }
 
     #[test]
@@ -408,7 +566,7 @@ mod tests {
     #[test]
     fn a_review_reaches_the_window_with_its_waveform_and_pauses() {
         use psyaudio_core::vinyl::gaps::Gap;
-        let w = wave::Wave { secs: 10.0, rate: 48_000, channels: 2, levels: vec![], peaks: vec![0, 128, 255] };
+        let w = wave::Wave { secs: 10.0, rate: 48_000, channels: 2, levels: vec![], peaks: vec![0, 128, 255], clicks: vec![0, 3] };
         let r = Review {
             start: 1.0,
             end: 9.0,
@@ -422,5 +580,6 @@ mod tests {
         assert_eq!(v["step"], wave::STEP);
         assert_eq!(v["gaps"][0], serde_json::json!({ "start": 4.0, "end": 6.0 }));
         assert!(v["expected"][1].is_null());
+        assert_eq!(v["clicks"], serde_json::json!([0, 3]));
     }
 }

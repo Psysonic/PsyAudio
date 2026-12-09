@@ -25,11 +25,14 @@ import {
   sideNames,
   sideState,
   useVinyl,
+  type VinylStep,
 } from "../../store/vinyl";
 import { Hint, Segmented, Select } from "../../ui/controls";
 import { AlbumSearch, sideHeading } from "./AlbumSearch";
 import { CheckFooter, CheckView, CutList } from "./CheckView";
+import { CleanFooter, CleanTracks, CleanView } from "./CleanView";
 import { LevelMeter } from "./LevelMeter";
+import { SaveFooter, SavePanel, SaveView } from "./SaveView";
 import {
   changeAlbum,
   checkCuts,
@@ -49,6 +52,17 @@ type T = (key: string, values?: Record<string, string>) => string;
 
 /** The steps of a side in the order they are done. */
 const FLOW = ["Choose album", "Record", "Check cuts", "Clean", "Save"] as const;
+
+/** The place of every step of the page in {@link FLOW}. */
+const FLOW_STEP: Record<VinylStep, number> = { album: 0, record: 1, check: 2, clean: 3, save: 4 };
+
+/** The heading of the right column in a step. */
+function panelTitle(step: VinylStep, side: SideName, t: T): string {
+  if (step === "check") return t("Cuts · Side {0}", { 0: side });
+  if (step === "clean") return t("Which tracks to clean?");
+  if (step === "save") return t("Save side {0}", { 0: side });
+  return t("Recording");
+}
 
 export function problemText(p: VinylProblem, t: T): string {
   switch (p) {
@@ -453,7 +467,7 @@ export function VinylPage() {
             />
           )}
         </PageHeader>
-        <FlowSteps now={step === "album" ? 0 : step === "record" ? 1 : 2} />
+        <FlowSteps now={FLOW_STEP[step]} />
         <div className="content vinyl-content">
           {problem && step === "record" && (
             <div className="vinyl-problem" role="alert">
@@ -461,12 +475,26 @@ export function VinylPage() {
               <span>{problemText(problem, t)}</span>
             </div>
           )}
-          {step === "album" ? <AlbumSearch /> : step === "check" ? <CheckView /> : body}
+          {step === "album" ? (
+            <AlbumSearch />
+          ) : step === "check" ? (
+            <CheckView />
+          ) : step === "clean" ? (
+            <CleanView />
+          ) : step === "save" ? (
+            <SaveView />
+          ) : (
+            body
+          )}
         </div>
         {step === "album" ? (
           <AlbumFooter />
         ) : step === "check" ? (
           <CheckFooter />
+        ) : step === "clean" ? (
+          <CleanFooter />
+        ) : step === "save" ? (
+          <SaveFooter />
         ) : (
           <FooterBar
             summary={
@@ -485,11 +513,18 @@ export function VinylPage() {
         )}
       </div>
       {step !== "album" && (
-        <SidePanel
-          page="vinyl"
-          titles={{ record: step === "check" ? t("Cuts · Side {0}", { 0: side }) : t("Recording") }}
-        >
-          {() => (step === "check" ? <CutList /> : <RecordPanel />)}
+        <SidePanel page="vinyl" titles={{ record: panelTitle(step, side, t) }}>
+          {() =>
+            step === "check" ? (
+              <CutList />
+            ) : step === "clean" ? (
+              <CleanTracks />
+            ) : step === "save" ? (
+              <SavePanel />
+            ) : (
+              <RecordPanel />
+            )
+          }
         </SidePanel>
       )}
     </div>
