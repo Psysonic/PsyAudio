@@ -920,6 +920,7 @@
  "This computer has {0}; more simultaneous conversions rarely help.": "У этого компьютера {0}; больше одновременных конвертаций редко помогает.",
  "This does not look like an e-mail address yet.": "Это пока не похоже на адрес e-mail.",
  "This file is not a JPEG or PNG picture. Choose a JPEG or PNG file.": "Этот файл не является изображением JPEG или PNG. Выберите файл JPEG или PNG.",
+ "This input runs at {0} kHz, so PsyAudio records at 48 kHz: 96 kHz would only make the file twice as large.": "Этот вход работает на {0} кГц, поэтому PsyAudio записывает в 48 кГц: 96 кГц лишь удвоили бы размер файла.",
  "This is not a Discogs address": "Это не адрес Discogs",
  "This release has {0} tracks, the disc has {1}. It is probably another edition.": "В этом релизе треков: {0}, на диске: {1}. Вероятно, это другое издание.",
  "This side has one track: nothing to cut.": "На этой стороне один трек: резать нечего.",

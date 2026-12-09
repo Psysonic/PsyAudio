@@ -2,6 +2,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import type { VinylSettings } from "../../ipc/bindings/VinylSettings";
 import {
   type VinylEvent,
+  type VinylInput,
   type VinylProblem,
   vinylDiscard,
   vinylInputs,
@@ -63,6 +64,22 @@ export function restoreChoices(): void {
   }));
 }
 
+/** The rate to record at: 48 kHz instead of more when the device itself runs slower; the
+ *  sound server would only convert up, so 96 kHz would double the file for nothing. */
+export function fitRate(want: number, native: number | null | undefined): number {
+  return native != null && want > 48_000 && native < want ? 48_000 : want;
+}
+
+/** The rate the chosen input (or the default one) runs at, if known. */
+export function nativeRate(s: {
+  inputs: VinylInput[] | null;
+  input: string | null;
+}): number | null {
+  const list = s.inputs ?? [];
+  const i = s.input === null ? list.find((x) => x.default) : list.find((x) => x.id === s.input);
+  return i?.native_rate ?? null;
+}
+
 export async function loadInputs(): Promise<void> {
   try {
     const inputs = await vinylInputs();
@@ -86,7 +103,8 @@ async function start(side: SideName, record: boolean): Promise<void> {
     phase: record ? "recording" : "level",
     ...(record ? { recorded: null, clips: [], fromFile: false } : {}),
   });
-  const { input, rate } = useVinyl.getState();
+  const { input } = useVinyl.getState();
+  const rate = fitRate(useVinyl.getState().rate, nativeRate(useVinyl.getState()));
   const onEvent = (e: VinylEvent) => {
     if (useVinyl.getState().run !== run) return;
     if (e.kind === "Level") {

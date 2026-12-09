@@ -906,6 +906,7 @@
  "This computer has {0}; more simultaneous conversions rarely help.": "This computer has {0}; more simultaneous conversions rarely help.",
  "This does not look like an e-mail address yet.": "This does not look like an e-mail address yet.",
  "This file is not a JPEG or PNG picture. Choose a JPEG or PNG file.": "This file is not a JPEG or PNG picture. Choose a JPEG or PNG file.",
+ "This input runs at {0} kHz, so PsyAudio records at 48 kHz: 96 kHz would only make the file twice as large.": "This input runs at {0} kHz, so PsyAudio records at 48 kHz: 96 kHz would only make the file twice as large.",
  "This is not a Discogs address": "This is not a Discogs address",
  "This release has {0} tracks, the disc has {1}. It is probably another edition.": "This release has {0} tracks, the disc has {1}. It is probably another edition.",
  "This side has one track: nothing to cut.": "This side has one track: nothing to cut.",

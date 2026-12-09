@@ -906,6 +906,7 @@
  "This computer has {0}; more simultaneous conversions rarely help.": "Този компютър има {0}; повече едновременни конвертирания рядко помагат.",
  "This does not look like an e-mail address yet.": "Това още не прилича на имейл адрес.",
  "This file is not a JPEG or PNG picture. Choose a JPEG or PNG file.": "Този файл не е изображение JPEG или PNG. Изберете файл JPEG или PNG.",
+ "This input runs at {0} kHz, so PsyAudio records at 48 kHz: 96 kHz would only make the file twice as large.": "Този вход работи с {0} kHz, затова PsyAudio записва с 48 kHz: 96 kHz само биха удвоили размера на файла.",
  "This is not a Discogs address": "Това не е адрес от Discogs",
  "This release has {0} tracks, the disc has {1}. It is probably another edition.": "Това издание има {0} песни, дискът има {1}. Вероятно е друго издание.",
  "This side has one track: nothing to cut.": "Тази страна има само една песен: няма какво да се реже.",
