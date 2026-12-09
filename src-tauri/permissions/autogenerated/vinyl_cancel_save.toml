@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vinyl-cancel-save"
+description = "Enables the vinyl_cancel_save command without any pre-configured scope."
+commands.allow = ["vinyl_cancel_save"]
+
+[[permission]]
+identifier = "deny-vinyl-cancel-save"
+description = "Denies the vinyl_cancel_save command without any pre-configured scope."
+commands.deny = ["vinyl_cancel_save"]

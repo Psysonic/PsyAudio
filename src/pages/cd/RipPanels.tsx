@@ -139,8 +139,6 @@ export function RipSavePanel() {
 export function RipNamingPanel() {
   const { t } = useTranslation();
   const s = useSettings((x) => x.settings);
-  const update = useSettings((x) => x.update);
-  const naming = useNaming((x) => x.options);
   const disc = useCd((x) => x.disc);
   const meta = useCd((x) => x.meta);
   const selected = useCd((x) => x.selected);
@@ -173,34 +171,52 @@ export function RipNamingPanel() {
       clearTimeout(timer);
     };
   }, [s, disc, meta, selected, t]);
-  if (!s || !naming) return null;
-  const cut = path ? Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/")) + 1 : 0;
   return (
     <>
-      <ChipEditor
-        label={t("Building blocks")}
-        value={s.rip.name_scheme}
-        data={naming.data.filter((d) => d !== "filename")}
-        separators={naming.separators}
-        folders
-        labels={naming.labels}
-        presets={naming.presets.filter((p) => !p.scheme.includes("filename"))}
-        onChange={(v) =>
-          update((x) => {
-            x.rip.name_scheme = v;
-          })
-        }
-      />
-      {path && (
-        <div className="field">
-          <p className="lbl">{t("Saved as")}</p>
-          <p className="path" title={path}>
-            {path.slice(0, cut)}
-            <wbr />
-            <em>{path.slice(cut)}</em>
-          </p>
-        </div>
-      )}
+      <RipSchemeEditor />
+      <SavedAs path={path} />
     </>
+  );
+}
+
+/** The building blocks of the CD ripper's names (shared with the vinyl page). */
+export function RipSchemeEditor() {
+  const { t } = useTranslation();
+  const s = useSettings((x) => x.settings);
+  const update = useSettings((x) => x.update);
+  const naming = useNaming((x) => x.options);
+  if (!s || !naming) return null;
+  return (
+    <ChipEditor
+      label={t("Building blocks")}
+      value={s.rip.name_scheme}
+      data={naming.data.filter((d) => d !== "filename")}
+      separators={naming.separators}
+      folders
+      labels={naming.labels}
+      presets={naming.presets.filter((p) => !p.scheme.includes("filename"))}
+      onChange={(v) =>
+        update((x) => {
+          x.rip.name_scheme = v;
+        })
+      }
+    />
+  );
+}
+
+/** Where a track would be saved: the folder, then the file name set off. */
+export function SavedAs({ path }: { path: string | null }) {
+  const { t } = useTranslation();
+  if (!path) return null;
+  const cut = Math.max(path.lastIndexOf("\\"), path.lastIndexOf("/")) + 1;
+  return (
+    <div className="field">
+      <p className="lbl">{t("Saved as")}</p>
+      <p className="path" title={path}>
+        {path.slice(0, cut)}
+        <wbr />
+        <em>{path.slice(cut)}</em>
+      </p>
+    </div>
   );
 }

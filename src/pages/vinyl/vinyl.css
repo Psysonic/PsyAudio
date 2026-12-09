@@ -1,0 +1,806 @@
+/* vinyl and cassette: the steps of a side, the level meter, the recording */
+.flow {
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.flow ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.flow li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.flow li.done {
+  color: var(--positive);
+}
+.flow li.now {
+  padding: 4px 8px;
+  background: var(--accent-dim);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.flow .flow-sep {
+  margin-left: 2px;
+  color: var(--text-muted);
+}
+.vinyl-content {
+  display: flex;
+  flex-direction: column;
+}
+.vinyl-stage {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 24px;
+}
+.vinyl-text {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1 1 280px;
+  max-width: 360px;
+}
+.vinyl-text.wide {
+  max-width: 560px;
+}
+.vinyl-text h2 {
+  margin: 0;
+  font: 600 22px / 1.2 var(--font-display);
+}
+.vinyl-text p {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+.vinyl-text .vinyl-sub {
+  color: var(--text-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.vinyl-text .vinyl-time {
+  font: 500 40px / 1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.vinyl-facts {
+  font-variant-numeric: tabular-nums;
+}
+.vinyl-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.vinyl-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+.vinyl-note.bad {
+  background: var(--bad-bg);
+  color: var(--bad-text);
+}
+.vinyl-note.bad svg {
+  color: var(--danger);
+}
+.vinyl-problem {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 16px 28px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bad-bg);
+  color: var(--bad-text);
+  line-height: 1.5;
+}
+.vinyl-problem svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--danger);
+}
+.vinyl-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.vinyl-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.vinyl-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.vinyl-panel > .btn {
+  align-self: flex-start;
+}
+
+/* the level meter: two upright bars, ticks on the left, zone words on the right */
+.lvl {
+  --lvl-h: 300px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.lvl-ticks,
+.lvl-zones {
+  position: relative;
+  height: var(--lvl-h);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.lvl-ticks {
+  width: 30px;
+  font-family: var(--font-mono);
+}
+.lvl-ticks span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+}
+.lvl-zones {
+  width: 64px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.lvl-zones span {
+  position: absolute;
+  left: 0;
+  transform: translateY(50%);
+  white-space: nowrap;
+}
+.lvl-ch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.lvl-bar {
+  position: relative;
+  width: 44px;
+  height: var(--lvl-h);
+  border-radius: 6px;
+  background: var(--bg-field);
+  overflow: hidden;
+}
+.lvl-fill {
+  position: absolute;
+  inset: auto 0 0;
+  background:
+    linear-gradient(
+      0deg,
+      var(--meter-good) 0 var(--lvl-loud),
+      var(--meter-loud) var(--lvl-loud) var(--lvl-over),
+      var(--meter-over) var(--lvl-over)
+    )
+    bottom / 100% var(--lvl-h) no-repeat;
+}
+.lvl-hold {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--text-primary);
+}
+.lvl-num {
+  font: 500 20px / 1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.lvl-unit {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lvl-fill {
+    transition: height 60ms linear;
+  }
+}
+
+/* choosing the album: one search field, the hits and the chosen one's sides beside them */
+.vinyl-album {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px 24px;
+  min-height: 0;
+}
+.vinyl-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.vinyl-search-text {
+  flex: 1 1 280px;
+}
+.vinyl-search-text .text-field {
+  width: 100%;
+}
+.vinyl-split {
+  margin-top: 6px;
+}
+.vinyl-album .hint-line {
+  margin: 0;
+}
+.vinyl-count {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.discogs-row.vinyl-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 9px 10px;
+}
+.vinyl-none {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+}
+.vinyl-preview caption,
+.vinyl-albumbox caption {
+  padding: 10px 4px 4px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.vinyl-preview .mono,
+.vinyl-albumbox .mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.vinyl-albumbox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.vinyl-albumbox h3 {
+  margin: 0;
+  font: 600 15px / 1.3 var(--font-display);
+}
+.vinyl-albumbox p {
+  margin: 0;
+  font-size: 12px;
+}
+.vinyl-albumbox .btn {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
+/* checking the cuts: overview of the side, the magnifier with the mark, the buttons */
+.vinyl-check {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 24px;
+}
+.waveform {
+  position: relative;
+  background: var(--wave-bg);
+  border-radius: var(--radius-sm);
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+}
+.waveform canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.vinyl-overview {
+  height: 52px;
+}
+.vinyl-zoom-wave {
+  height: 204px;
+  cursor: ew-resize;
+}
+.vinyl-axis {
+  position: relative;
+  height: 18px;
+  font: 11px var(--font-mono);
+  color: var(--text-muted);
+}
+.vinyl-axis span {
+  position: absolute;
+  top: 3px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.vinyl-axis span:first-child {
+  transform: none;
+}
+.vinyl-window {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+.vinyl-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text-muted);
+  pointer-events: none;
+}
+.vinyl-tick.on {
+  background: var(--accent);
+}
+.vinyl-cut-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.vinyl-cut-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.vinyl-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+.vinyl-zoom-wrap {
+  border-radius: var(--radius-sm);
+}
+.vinyl-zoom-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.vinyl-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.vinyl-mark-n {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 18px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+.vinyl-mark-label,
+.vinyl-gap-label {
+  position: absolute;
+  top: 3px;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+.vinyl-mark-label {
+  left: 14px;
+}
+.vinyl-gap-label {
+  transform: translateX(-50%);
+}
+.vinyl-gap-label.fits {
+  color: var(--positive);
+}
+.vinyl-check-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.vinyl-into {
+  margin-left: auto;
+}
+.vinyl-check-hints p {
+  margin: 0;
+}
+.vinyl-check-hints .vinyl-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-top: 4px;
+}
+.vinyl-reading {
+  padding: 24px;
+  color: var(--text-secondary);
+}
+
+/* the cuts of the side in the right column */
+.vinyl-cutlist {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.vinyl-cutlist ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vinyl-cutcard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vinyl-cutcard:hover {
+  background: var(--bg-hover);
+}
+.vinyl-cutcard.on {
+  border-color: var(--accent);
+  background: var(--selection);
+}
+.vinyl-cutcard:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.vinyl-cut-n {
+  flex: none;
+  min-width: 22px;
+  padding: 2px 0;
+  border-radius: 4px;
+  background: var(--ctp-surface1);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+.vinyl-cutcard.on .vinyl-cut-n {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+.vinyl-cut-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.vinyl-cut-text b {
+  font-weight: 500;
+}
+.vinyl-cut-text .muted {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.vinyl-cutlist-hint {
+  margin: auto 0 0;
+  padding-top: 16px;
+}
+
+/* without an album: spots that are only offered are drawn dashed */
+.vinyl-tick.offered {
+  width: 0;
+  margin-left: 0;
+  background: none;
+  border-left: 2px dashed var(--text-muted);
+}
+.vinyl-tick.offered.on {
+  border-left-color: var(--accent);
+}
+.vinyl-mark.offered {
+  width: 0;
+  margin-left: 0;
+  background: none;
+  border-left: 2px dashed var(--accent);
+}
+.vinyl-mark.offered .vinyl-mark-n {
+  border: 1px dashed var(--accent);
+  background: var(--wave-bg);
+  color: var(--accent);
+}
+.vinyl-spot {
+  padding: 0 0 0 12px;
+  cursor: default;
+}
+.vinyl-spot.offered {
+  border-style: dashed;
+  background: none;
+}
+.vinyl-spot input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.vinyl-spot-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px 10px 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.vinyl-spot-pick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* the other cuts under the magnifier */
+.vinyl-mark.other {
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text-muted);
+}
+.vinyl-mark.other .vinyl-mark-n {
+  background: var(--ctp-surface1);
+  color: var(--text-primary);
+}
+
+/* cleaning: strength, listening sample before and after, own settings */
+.vinyl-clean h2 {
+  margin: 0 0 var(--space-2);
+  font: 600 18px var(--font-display);
+}
+.vinyl-clean .field > p {
+  margin: var(--space-2) 0 0;
+}
+.vinyl-sample {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+.vinyl-sample-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.vinyl-sample-head h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.vinyl-legend {
+  display: inline-flex;
+  gap: var(--space-4);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.vinyl-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--wave-behind);
+  vertical-align: baseline;
+}
+.vinyl-legend span.on::before {
+  background: var(--wave-on);
+}
+.vinyl-sample-wave {
+  height: 140px;
+  cursor: default;
+}
+.vinyl-sample-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.vinyl-sample-bar .btn.ghost {
+  margin-left: auto;
+}
+.vinyl-sample-bar .icon-btn.round {
+  width: var(--btn-height);
+  height: var(--btn-height);
+  border-radius: 50%;
+}
+.vinyl-own {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 420px;
+}
+.vinyl-range {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.vinyl-range input {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+/* the tracks ticked for cleaning, in the right column */
+.vinyl-ticks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vinyl-ticks label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 13px;
+  cursor: pointer;
+}
+.vinyl-ticks input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.vinyl-tick-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* saving: album, tracks with their state, the result */
+.vinyl-save-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.vinyl-save-head h2 {
+  margin: 0;
+  font: 600 18px var(--font-display);
+}
+.vinyl-save-head p {
+  margin: 2px 0 0;
+}
+.vinyl-cover {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-muted);
+}
+.vinyl-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--ok-bg);
+}
+.vinyl-done > div {
+  flex: 1;
+}
+.vinyl-done h3 {
+  margin: 0;
+  font: 600 16px var(--font-display);
+}
+.vinyl-done p {
+  margin: 2px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.vinyl-done-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ok-text);
+  color: var(--bg-app);
+}
+.vinyl-save-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.vinyl-save-table th {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-strong, var(--border-subtle));
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+.vinyl-save-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.vinyl-save-table .num {
+  text-align: right;
+}
+.vinyl-save-table tr.sel td {
+  background: var(--accent-dim, var(--bg-hover));
+}
+.vinyl-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.vinyl-progress progress {
+  width: 90px;
+  height: 4px;
+  accent-color: var(--accent);
+}
+
+/* the save settings in the right column */
+.vinyl-save-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tile-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.tile-section > h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}

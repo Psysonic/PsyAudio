@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-export type Page = "convert" | "batch" | "cd" | "settings" | "setup" | "whatsnew";
+export type Page = "convert" | "batch" | "cd" | "vinyl" | "settings" | "setup" | "whatsnew";
 
 interface Toast {
   id: number;

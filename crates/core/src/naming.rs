@@ -32,6 +32,10 @@ pub fn clean_value(v: &str) -> String {
 
 /// Token that starts a new folder.
 pub const FOLDER: &str = "/";
+
+/// A tag the naming reads for the track chip before the track number: the position on a record
+/// (A1, B2 …). It is never written into a file.
+pub const POSITION: &str = "position";
 /// Data chips (the first one only where a source file exists).
 pub const DATA: &[&str] = &["filename", "albumartist", "artist", "album", "year", "track", "disc", "title"];
 /// Separator chips.
@@ -113,6 +117,7 @@ fn chip_value(token: &str, tags: &Tags, source: &Path) -> String {
         "albumartist" => first("album artist", "artist"),
         "artist" => first("artist", "album artist"),
         "year" => get("year").chars().take(4).collect(),
+        "track" if !get(POSITION).is_empty() => get(POSITION),
         "track" => match leading_number(tags.get("track")) {
             Some(n) => format!("{n:0>2}"),
             None => get("track"),

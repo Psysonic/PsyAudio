@@ -131,8 +131,10 @@ export interface DiscogsHit {
   catalog: string;
   /** The tracks of the medium closest to the disc; seconds null when Discogs has no length. */
   tracks: { title: string; seconds: number | null }[];
-  /** The track info for the disc; null when the number of tracks does not fit. */
+  /** The track info for the disc; null when the release has no tracks. */
   meta: DiscMetaView | null;
+  /** Whether its number of tracks fits the disc; if not, `meta` takes its tracks in order. */
+  fits: boolean;
 }
 
 export interface DiscogsResults {

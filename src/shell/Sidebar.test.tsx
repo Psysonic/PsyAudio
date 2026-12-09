@@ -25,6 +25,18 @@ describe("Sidebar", () => {
     );
   });
 
+  it("vinyl_page_is_in_every_build", () => {
+    render(<Sidebar />);
+    fireEvent.click(screen.getByRole("button", { name: /Vinyl & cassette/ }));
+    expect(useUi.getState().page).toBe("vinyl");
+  });
+
+  it("foot_shows_only_ffmpeg_not_the_version", () => {
+    render(<Sidebar ffmpeg />);
+    expect(screen.getByText("FFmpeg ready")).toBeInTheDocument();
+    expect(screen.queryByText(__APP_VERSION__, { exact: false })).toBeNull();
+  });
+
   it("badge_shows_file_count", () => {
     render(<Sidebar counts={{ convert: 12 }} />);
     expect(screen.getByRole("button", { name: /Convert/ })).toHaveTextContent("12");

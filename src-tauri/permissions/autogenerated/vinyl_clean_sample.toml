@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vinyl-clean-sample"
+description = "Enables the vinyl_clean_sample command without any pre-configured scope."
+commands.allow = ["vinyl_clean_sample"]
+
+[[permission]]
+identifier = "deny-vinyl-clean-sample"
+description = "Denies the vinyl_clean_sample command without any pre-configured scope."
+commands.deny = ["vinyl_clean_sample"]

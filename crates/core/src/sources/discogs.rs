@@ -11,7 +11,7 @@ use crate::i18n::t;
 use serde_json::Value;
 use std::time::{Duration, Instant};
 
-const API: &str = "https://api.discogs.com";
+pub(crate) const API: &str = "https://api.discogs.com";
 /// Releases fetched per lookup at most: a lookup stays a few seconds.
 const MAX_RELEASES: usize = 5;
 /// A track may be this many seconds longer or shorter than on the disc.
@@ -19,7 +19,7 @@ pub const TOLERANCE_S: i64 = 3;
 const INTERVAL: Duration = Duration::from_millis(1050);
 
 /// Percent-encoding for a query value.
-fn escape(v: &str) -> String {
+pub(crate) fn escape(v: &str) -> String {
     v.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'.' | b'-' | b'_' | b'~' => (b as char).to_string(),
@@ -96,7 +96,7 @@ fn clean_name(name: &str) -> String {
 }
 
 /// The credit line: names (or the name as printed, `anv`) with their joins.
-fn artists(v: &Value) -> String {
+pub(crate) fn artists(v: &Value) -> String {
     let Some(list) = v.as_array() else { return String::new() };
     let mut out = String::new();
     for (i, a) in list.iter().enumerate() {
@@ -114,7 +114,7 @@ fn artists(v: &Value) -> String {
 }
 
 /// "4:05" or "1:02:03" in seconds; None when Discogs has no length.
-fn seconds(d: &str) -> Option<i64> {
+pub(crate) fn seconds(d: &str) -> Option<i64> {
     let parts: Vec<&str> = d.trim().split(':').collect();
     if parts.len() < 2 || parts.iter().any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit())) {
         return None;
@@ -154,46 +154,51 @@ pub fn fit(release: &Value, lengths: &[i64], strict: bool) -> Option<DiscMeta> {
         if !fits {
             continue;
         }
-        let label = &release["labels"][0];
-        return Some(DiscMeta {
-            source: "Discogs".into(),
-            artist: album_artist.clone(),
-            album: release["title"].as_str().unwrap_or("").trim().to_string(),
-            year: release["year"].as_u64().filter(|y| *y > 0).map(|y| y.to_string()).unwrap_or_default(),
-            genre: release["genres"][0].as_str().unwrap_or("").to_string(),
-            disc: m,
-            disc_total: media.len() as u32,
-            label: clean_name(label["name"].as_str().unwrap_or("")),
-            catalog: label["catno"].as_str().filter(|c| *c != "none").unwrap_or("").to_string(),
-            format: not_a_cd(release),
-            tracks: on
-                .iter()
-                .map(|tr| {
-                    let a = artists(&tr["artists"]);
-                    (tr["title"].as_str().unwrap_or("").trim().to_string(), if a.is_empty() { album_artist.clone() } else { a }, String::new())
-                })
-                .collect(),
-            ..DiscMeta::default()
-        });
+        return Some(medium_meta(release, &on, m, media.len() as u32, &album_artist));
     }
     None
 }
 
+/// The track info of medium `m` of a release, its tracks `on` in order.
+fn medium_meta(release: &Value, on: &[&&Value], m: u32, disc_total: u32, album_artist: &str) -> DiscMeta {
+    let label = &release["labels"][0];
+    DiscMeta {
+        source: "Discogs".into(),
+        artist: album_artist.to_string(),
+        album: release["title"].as_str().unwrap_or("").trim().to_string(),
+        year: release["year"].as_u64().filter(|y| *y > 0).map(|y| y.to_string()).unwrap_or_default(),
+        genre: release["genres"][0].as_str().unwrap_or("").to_string(),
+        disc: m,
+        disc_total,
+        label: clean_name(label["name"].as_str().unwrap_or("")),
+        catalog: label["catno"].as_str().filter(|c| *c != "none").unwrap_or("").to_string(),
+        format: not_a_cd(release),
+        tracks: on
+            .iter()
+            .map(|tr| {
+                let a = artists(&tr["artists"]);
+                (tr["title"].as_str().unwrap_or("").trim().to_string(), if a.is_empty() { album_artist.to_string() } else { a }, String::new())
+            })
+            .collect(),
+        ..DiscMeta::default()
+    }
+}
+
 /// Requests with the token in a header (an address ends up in messages), at most one per
 /// [`INTERVAL`]; "too many requests" waits and tries once more.
-struct Client {
+pub(crate) struct Client {
     agent: ureq::Agent,
     token: String,
     last: Option<Instant>,
 }
 
 impl Client {
-    fn new(token: &str) -> Client {
+    pub(crate) fn new(token: &str) -> Client {
         let agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(15))).http_status_as_error(false).build().into();
         Client { agent, token: token.trim().to_string(), last: None }
     }
 
-    fn get(&mut self, url: &str) -> Result<Value, String> {
+    pub(crate) fn get(&mut self, url: &str) -> Result<Value, String> {
         for attempt in 0..2 {
             if let Some(last) = self.last {
                 std::thread::sleep(INTERVAL.saturating_sub(last.elapsed()));
@@ -280,6 +285,9 @@ pub struct Hit {
     pub tracks: Vec<(String, Option<i64>)>,
     /// The track info for the disc; None when the number of tracks does not fit.
     pub meta: Option<DiscMeta>,
+    /// When it does not fit: the track info of the closest medium, its tracks taken in order
+    /// (another edition with a track more or fewer, chosen by hand all the same).
+    pub in_order: Option<DiscMeta>,
 }
 
 /// "2×CD + DVD" from a release's formats.
@@ -305,6 +313,13 @@ pub fn hit(id: u64, release: &Value, lengths: &[i64]) -> Hit {
     let count = |m: u32| numbers.iter().filter(|&&n| n == m).count();
     let closest = media.iter().copied().min_by_key(|&m| (count(m) as i64 - lengths.len() as i64).abs()).unwrap_or(1);
     let label = &release["labels"][0];
+    let meta = fit(release, lengths, false);
+    let in_order = if meta.is_some() || tracks.is_empty() {
+        None
+    } else {
+        let on: Vec<&&Value> = tracks.iter().zip(&numbers).filter(|(_, &n)| n == closest).map(|(tr, _)| tr).collect();
+        Some(medium_meta(release, &on, closest, media.len() as u32, &artists(&release["artists"])))
+    };
     Hit {
         id,
         artist: artists(&release["artists"]),
@@ -320,7 +335,8 @@ pub fn hit(id: u64, release: &Value, lengths: &[i64]) -> Hit {
             .filter(|(_, &n)| n == closest)
             .map(|(tr, _)| (tr["title"].as_str().unwrap_or("").trim().to_string(), seconds(tr["duration"].as_str().unwrap_or(""))))
             .collect(),
-        meta: fit(release, lengths, false),
+        meta,
+        in_order,
     }
 }
 
@@ -498,5 +514,19 @@ mod tests {
         assert!(h.meta.is_none());
         let empty = hit(2, &json!({"title": "Album"}), &[100]);
         assert!(empty.tracks.is_empty() && empty.meta.is_none() && empty.format.is_empty());
+        assert!(empty.in_order.is_none());
+    }
+
+    #[test]
+    fn a_release_with_another_number_of_tracks_can_still_be_taken_in_order() {
+        // another edition with one track more or fewer: its closest medium, track by track
+        let h = hit(1, &release(), &[1, 2, 3, 4, 5]);
+        assert!(h.meta.is_none());
+        let m = h.in_order.expect("taken in order");
+        assert_eq!((m.disc, m.album.as_str(), m.label.as_str()), (1, "Album", "Label"));
+        let titles: Vec<&str> = m.tracks.iter().map(|t| t.0.as_str()).collect();
+        assert_eq!(titles, ["One", "Two"]);
+        assert_eq!(m.tracks[1].1, "Guest");
+        assert!(hit(7, &release(), &[246, 178]).in_order.is_none(), "a release that fits needs no second way");
     }
 }

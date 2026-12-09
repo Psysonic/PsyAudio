@@ -2,6 +2,8 @@
 
 use crate::dsp::Effect;
 use crate::encode::{Codec, EncSettings, Tools};
+use crate::vinyl::clean::Strength;
+use crate::vinyl::save::Numbering;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -251,6 +253,31 @@ pub struct Settings {
     pub update: UpdateSettings,
     /// Where the track info of a CD comes from, and in which order.
     pub sources: SourceSettings,
+    /// What the vinyl and cassette page was last set to.
+    pub vinyl: VinylSettings,
+}
+
+/// The choices of the vinyl and cassette page, kept between starts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct VinylSettings {
+    /// The input recorded from, by its id ("" = the system's default input).
+    pub input: String,
+    /// Sample rate of the recording: 48000 or 96000.
+    pub rate: u32,
+    /// How strongly a side is cleaned.
+    pub strength: Strength,
+    /// How file names number the tracks.
+    pub numbering: Numbering,
+    /// Keep the recording of a side after saving it.
+    pub keep_raw: bool,
+}
+
+impl Default for VinylSettings {
+    fn default() -> Self {
+        VinylSettings { input: String::new(), rate: 48_000, strength: Strength::Medium, numbering: Numbering::Position, keep_raw: false }
+    }
 }
 
 /// Looking for new versions (at every start) and showing what is new after one.
@@ -351,6 +378,7 @@ impl Default for Settings {
             ui: UiState::default(),
             update: UpdateSettings::default(),
             sources: SourceSettings::default(),
+            vinyl: VinylSettings::default(),
         }
     }
 }
@@ -483,6 +511,21 @@ impl Settings {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_vinyl_choices_are_kept_and_older_files_get_the_defaults() {
+        let old = super::Settings::from_json("{}");
+        assert_eq!(old.vinyl, super::VinylSettings::default());
+        assert_eq!(old.vinyl.rate, 48_000);
+        let s = super::Settings::from_json(r#"{"vinyl":{"input":"in-2","rate":96000,"strength":"strong","numbering":"running","keep_raw":true}}"#);
+        assert_eq!(s.vinyl.input, "in-2");
+        assert_eq!(s.vinyl.rate, 96_000);
+        assert_eq!(s.vinyl.strength, crate::vinyl::clean::Strength::Strong);
+        assert_eq!(s.vinyl.numbering, crate::vinyl::save::Numbering::Running);
+        assert!(s.vinyl.keep_raw);
+        let back = serde_json::to_value(&s).unwrap();
+        assert_eq!(back["vinyl"]["strength"], "strong");
+    }
+
     #[test]
     fn the_folder_picture_name_is_kept_and_defaults_to_folder() {
         let old = Settings::from_json(r#"{"rip":{"folder_jpg":true}}"#);

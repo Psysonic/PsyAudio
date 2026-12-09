@@ -16,6 +16,7 @@ mod run_cmd;
 mod settings_cmd;
 mod state;
 mod tools_cmd;
+mod vinyl_cmd;
 
 use serde::Serialize;
 use state::AppState;
@@ -151,6 +152,18 @@ pub fn run() {
             cd_cmd::list_drives,
             cd_cmd::read_disc,
             cd_cmd::lookup_disc,
+            vinyl_cmd::vinyl_inputs,
+            vinyl_cmd::vinyl_start,
+            vinyl_cmd::vinyl_stop,
+            vinyl_cmd::vinyl_side_from_file,
+            vinyl_cmd::vinyl_discard,
+            vinyl_cmd::vinyl_search_album,
+            vinyl_cmd::vinyl_review,
+            vinyl_cmd::vinyl_snippet,
+            vinyl_cmd::vinyl_clean_sample,
+            vinyl_cmd::vinyl_save,
+            vinyl_cmd::vinyl_cancel_save,
+            vinyl_cmd::vinyl_preview_name,
             cd_cmd::search_discogs,
             cd_cmd::verify_discogs_token,
             cd_cmd::open_discogs_tokens,

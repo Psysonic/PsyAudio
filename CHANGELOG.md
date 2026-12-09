@@ -4,19 +4,31 @@ Every version has its own section. The section of a version becomes the text of 
 
 ## [Unreleased]
 
-## [1.3.0] - 2026-12-08
+## [1.3.0] - 2026-12-09
 
 ### Added
 
 - "Search Discogs …" shows what it found in a results window, as in PsyTags: every release with year, country, format and track count, and for the chosen one its tracks beside the disc's lengths. "Use this release" (or a double click) takes its track info; a release with another number of tracks is listed with the reason instead of left out, and "Open on Discogs" shows its page (reported by Lincoln on Discord).
 
+- A new page "Vinyl & cassette" records a record or tape side by side and saves it as tracks of the album (reported by Lincoln on Discord):
+  - The album comes first: a barcode, a catalogue number or artist and album is searched on MusicBrainz and Discogs, and its tracks are shown per side. A side can also be recorded without an album.
+  - A side is recorded from any input of the computer (line-in, USB turntable, audio interface) as a 24-bit WAV at 48 or 96 kHz; a test run sets the level, and the recording stops by itself after the side. A WAV recorded elsewhere can be taken instead.
+  - The side is split into its tracks: pauses are found despite crackle and tape hiss, and the cuts fit the track lengths of the album, allowing for a turntable or deck that runs a little fast or slow. The cuts are checked on a waveform with a magnifier and a listening snippet, and moved by dragging or with the keys. Without an album every place a track could begin is listed to tick.
+  - One strength (off, mild, medium, strong) removes clicks and lowers the hiss; a ten-second sample at the spot with the most clicks plays before and after, and under "Advanced" clicks and hiss are set on their own. A track can be left uncleaned.
+  - Saving uses the CD ripper's format, folder, naming and cover; file names number the tracks as on the record (A1, A2) or counted through (01, 02), all sides go into one album folder with a short text file on how each was recorded, and the recording goes to the recycle bin once the side is saved, unless it is kept.
+  - The page remembers its input, format, cleaning strength and naming. On Linux it records through the sound server (PipeWire or PulseAudio) where one runs, through ALSA otherwise.
+
 - "Choose cover on COV …" on the CD page, as in PsyTags: a click or right-click on the cover tile opens a menu with "Choose picture …" and COV (covers.musichoarders.xyz), which searches many shops and services at once. The browser shows COV with the disc's artist and album; a click on a cover takes it, and the caption names where it comes from, e.g. "From COV (Amazon Music)". A cover smaller than 500 × 500 or not a JPEG or PNG is refused on COV's page. COV is only ever asked by this click, never during a lookup.
 
 ### Changed
 
+- The suite motto “Unleash Your Music” stands under the wordmark on the welcome step of the setup and above the version in Settings › Updates. It stays in English in every language.
+
 - This release is 1.3.0, not 1.2.1: it brings new features, so the minor version rises.
+- In the Discogs results window, a release with another number of tracks than the disc (another edition, a track more or fewer) can be taken all the same: "Use this release" takes its titles in order and the window says to check them in the track list (reported by Lincoln on Discord).
 - All buttons have the same height; the main button differs only in colour, so a row of buttons is even.
 - PsyAudio looks for a new version at every start instead of at most once a day, so a version released the same day is offered at the next start.
+- The version number moved from the bottom of the sidebar to Settings › Updates ("Version 1.3.0"), as in Psysonic; beside "FFmpeg ready" it looked like FFmpeg's version. A new version is offered by the update dialog at the start, as before; the dot beside the version is gone.
 
 ### Fixed
 

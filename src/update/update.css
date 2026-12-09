@@ -65,14 +65,15 @@
     transition: width 0.2s;
   }
 }
-/* a waiting update next to the version in the sidebar */
-.update-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 5px;
-  border-radius: 50%;
-  background: var(--accent);
+/* settings: the motto and the installed version as one block, as in Psysonic's About */
+.update-about {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.update-version {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
 }
 /* settings: the last look and its button */
 .update-row {

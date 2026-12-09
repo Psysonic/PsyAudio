@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { PSYAUDIO_MOTTO } from "../config/brand";
 import { useSettings } from "../store/settings";
 import { useUpdate } from "../store/update";
 import { CollapsibleBox } from "../ui/CollapsibleBox";
@@ -38,6 +39,10 @@ export function UpdatesBox() {
 
   return (
     <CollapsibleBox id="updates" title={t("Updates")} summary={summary}>
+      <div className="update-about">
+        <p className="motto">{PSYAUDIO_MOTTO}</p>
+        <p className="update-version">{t("Version {0}", { 0: __APP_VERSION__ })}</p>
+      </div>
       <Check
         label={t("Look for new versions at every start")}
         checked={u.auto_check}

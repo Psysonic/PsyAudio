@@ -693,3 +693,9 @@ button.chip-link:focus-visible {
   white-space: normal;
   pointer-events: none;
 }
+/* the suite motto: small and muted, right under the wordmark or above the version */
+.motto {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
