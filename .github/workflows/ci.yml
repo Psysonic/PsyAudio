@@ -109,8 +109,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Linux only; the other systems test in packages.yml when a release is built
-        os: [ubuntu-24.04]
+        # Linux only; the other systems test in packages.yml when a release is built. 22.04 is the
+        # system the Linux packages are built on (oldest PipeWire and glibc they support).
+        os: [ubuntu-24.04, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
