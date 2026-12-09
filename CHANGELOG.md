@@ -20,6 +20,7 @@ Every version has its own section. The section of a version becomes the text of 
 
 ### Changed
 
+- The README describes the vinyl and cassette page, the Discogs results window and choosing a cover on COV.
 - The suite motto “Unleash Your Music” stands under the wordmark on the welcome step of the setup and above the version in Settings › Updates. It stays in English in every language.
 
 - This release is 1.3.0, not 1.2.1: it brings new features, so the minor version rises.
