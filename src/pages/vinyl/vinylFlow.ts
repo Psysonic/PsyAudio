@@ -1,4 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
+import type { VinylSettings } from "../../ipc/bindings/VinylSettings";
 import {
   type VinylEvent,
   type VinylProblem,
@@ -23,6 +24,7 @@ import {
   useVinyl,
 } from "../../store/vinyl";
 import { goClean } from "./cleanFlow";
+import { cleanOf } from "./cleanSave";
 import { firstToCheck } from "./cuts";
 import { firstSpot, hasLengths } from "./spots";
 
@@ -42,10 +44,35 @@ function asProblem(e: unknown): VinylProblem {
   return known.includes(e as VinylProblem) ? (e as VinylProblem) : "other";
 }
 
+/** Keeps a choice of the page in the settings, for the next start. */
+export function remember(change: (v: VinylSettings) => void): void {
+  if (useSettings.getState().settings?.vinyl) useSettings.getState().update((s) => change(s.vinyl));
+}
+
+/** Takes the choices kept in the settings, once per session: input, format, cleaning, naming. */
+export function restoreChoices(): void {
+  const v = useSettings.getState().settings?.vinyl;
+  if (!v || useVinyl.getState().restored) return;
+  useVinyl.setState((s) => ({
+    restored: true,
+    input: v.input || null,
+    rate: v.rate === 96_000 ? 96_000 : 48_000,
+    numbering: v.numbering,
+    keepRaw: v.keep_raw,
+    cleaning: { ...s.cleaning, strength: v.strength, own: cleanOf(v.strength) },
+  }));
+}
+
 export async function loadInputs(): Promise<void> {
   try {
     const inputs = await vinylInputs();
-    useVinyl.setState({ inputs, problem: inputs.length === 0 ? "no_device" : null });
+    // an input kept from an earlier start that is gone now: the system's default
+    const input = useVinyl.getState().input;
+    useVinyl.setState({
+      inputs,
+      input: input && inputs.some((i) => i.id === input) ? input : null,
+      problem: inputs.length === 0 ? "no_device" : null,
+    });
   } catch (e) {
     useVinyl.setState({ inputs: [], problem: asProblem(e) });
   }

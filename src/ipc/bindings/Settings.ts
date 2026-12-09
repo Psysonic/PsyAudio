@@ -10,6 +10,7 @@ import type { SourceSettings } from "./SourceSettings";
 import type { Tools } from "./Tools";
 import type { UiState } from "./UiState";
 import type { UpdateSettings } from "./UpdateSettings";
+import type { VinylSettings } from "./VinylSettings";
 
 export type Settings = { 
 /**
@@ -36,4 +37,8 @@ ui: UiState, update: UpdateSettings,
 /**
  * Where the track info of a CD comes from, and in which order.
  */
-sources: SourceSettings, };
+sources: SourceSettings, 
+/**
+ * What the vinyl and cassette page was last set to.
+ */
+vinyl: VinylSettings, };

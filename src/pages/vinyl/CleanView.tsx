@@ -20,6 +20,7 @@ import {
   toggleTick,
 } from "./cleanFlow";
 import { MAX_DENOISE_DB, SAMPLE_S, STRENGTHS, type Strength, trackBounds } from "./cleanSave";
+import { remember } from "./vinylFlow";
 import { Waveform } from "./Waveform";
 
 type T = (key: string, vars?: Record<string, string>) => string;
@@ -103,7 +104,12 @@ export function CleanView() {
           hiddenLabel={t("Strength")}
           value={c.advanced ? ("" as Strength) : c.strength}
           options={STRENGTHS.map((s): [Strength, string] => [s, strengthName(s, t)])}
-          onChange={(strength) => changeClean({ strength, advanced: false })}
+          onChange={(strength) => {
+            changeClean({ strength, advanced: false });
+            remember((x) => {
+              x.strength = strength;
+            });
+          }}
         />
         <p className="muted">
           {c.advanced ? t("Set under “Advanced”.") : cleanText(clean, t)}{" "}

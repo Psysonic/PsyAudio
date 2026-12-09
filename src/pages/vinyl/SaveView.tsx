@@ -32,6 +32,7 @@ import {
   startSave,
 } from "./cleanFlow";
 import { isOff, saveAlbum, sideTracks, trackBounds } from "./cleanSave";
+import { remember } from "./vinylFlow";
 
 /** The side being saved: album, tracks with their state, and the result once it came. */
 export function SaveView() {
@@ -239,7 +240,12 @@ export function SavePanel() {
             ["position", t("As on the record (A1, A2)")],
             ["running", t("Counted through (01, 02)")],
           ]}
-          onChange={(n) => useVinyl.setState({ numbering: n })}
+          onChange={(n) => {
+            useVinyl.setState({ numbering: n });
+            remember((x) => {
+              x.numbering = n;
+            });
+          }}
         />
         <SavedAs path={path} />
       </section>
@@ -271,7 +277,12 @@ export function SavePanel() {
             <Check
               label={t("Keep the recording of the side")}
               checked={keepRaw}
-              onChange={(v) => useVinyl.setState({ keepRaw: v })}
+              onChange={(v) => {
+                useVinyl.setState({ keepRaw: v });
+                remember((x) => {
+                  x.keep_raw = v;
+                });
+              }}
             />
             <Hint>
               {t(
