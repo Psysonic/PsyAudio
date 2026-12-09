@@ -142,14 +142,14 @@ pub fn vinyl_inputs() -> Result<Vec<InputView>, Problem> {
 /// Starts the test run (`record` false: level only) or the recording of a side. Levels and the
 /// end arrive on `on`; a second start while one runs is refused.
 #[tauri::command]
-pub fn vinyl_start(app: AppHandle, settings: Settings, input: Option<String>, rate: u32, record: bool, on: Channel<VinylEvent>) -> Result<(), Problem> {
+pub fn vinyl_start(app: AppHandle, input: Option<String>, rate: u32, record: bool, on: Channel<VinylEvent>) -> Result<(), Problem> {
     let state = app.state::<AppState>();
     let mut slot = state.vinyl.recorder.lock().unwrap_or_else(|e| e.into_inner());
     if slot.as_ref().is_some_and(|r| !r.finished()) {
         return Err(Problem::Running);
     }
     let file = record.then(|| {
-        let dir = settings.temp_dir();
+        let dir = side::recordings_dir();
         let _ = std::fs::create_dir_all(&dir);
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         side::new_path(&dir, stamp)
@@ -192,7 +192,7 @@ pub fn vinyl_side_from_file(path: String) -> Result<SideView, Problem> {
 /// A recorded side the user does not keep (recorded again after clipping): to the recycle bin.
 #[tauri::command]
 pub fn vinyl_discard(settings: Settings, path: String) -> Result<(), Problem> {
-    side::discard(&settings.temp_dir(), Path::new(&path)).map_err(|e| {
+    side::discard(&[&side::recordings_dir(), &settings.temp_dir()], Path::new(&path)).map_err(|e| {
         eprintln!("discard side: {e}");
         Problem::Other
     })
@@ -446,7 +446,8 @@ pub fn vinyl_save(
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let cover = if wants_cover { psyaudio_core::cdrip::cover_art(&release_id) } else { None };
-        let job = SaveJob { plan, ffmpeg, side: PathBuf::from(path), temp, album, tracks, numbering, clean, notes, cover, folder_art, keep_raw };
+        let own_dirs = vec![side::recordings_dir(), temp.clone()];
+        let job = SaveJob { plan, ffmpeg, side: PathBuf::from(path), temp, own_dirs, album, tracks, numbering, clean, notes, cover, folder_art, keep_raw };
         save::save_thread(job, cancel, tx);
     });
     let app2 = app.clone();
