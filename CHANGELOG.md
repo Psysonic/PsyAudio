@@ -16,6 +16,8 @@ Every version has its own section. The section of a version becomes the text of 
 
 - Recording vinyl and cassette, fourth part, not visible in released builds yet: the cuts of a recorded side are checked. The side is shown as a waveform with an overview and a magnifier around the cut chosen; every cut says whether the track before it has its album length, or by how much it is off. A cut is moved with the mouse (it snaps to a pause unless Alt is held), by 0.1 s with buttons or Shift and the arrow keys, or put into the pause where both tracks beside it fit. A few seconds around a cut can be listened to. The list of cuts opens at the first one that does not fit; taking the cuts goes on to the next side.
 
+- Recording vinyl and cassette, fifth part, not visible in released builds yet: a side recorded without an album lists every place a track could begin. Clear pauses are cut at by themselves, quiet spots are only offered, and a tick in the list (or "Cut here" and Enter under the magnifier) switches a cut on or off. A double-click into the waveform, or N, sets a cut of one's own where two tracks run into each other without a pause. The other cuts are now shown under the magnifier too.
+
 - "Choose cover on COV …" on the CD page, as in PsyTags: a click or right-click on the cover tile opens a menu with "Choose picture …" and COV (covers.musichoarders.xyz), which searches many shops and services at once. The browser shows COV with the disc's artist and album; a click on a cover takes it, and the caption names where it comes from, e.g. "From COV (Amazon Music)". A cover smaller than 500 × 500 or not a JPEG or PNG is refused on COV's page. COV is only ever asked by this click, never during a lookup.
 
 ### Changed
