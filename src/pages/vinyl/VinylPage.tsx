@@ -38,7 +38,9 @@ import {
   changeAlbum,
   checkCuts,
   chooseCheckSide,
+  fitRate,
   loadInputs,
+  nativeRate,
   record,
   recordAgain,
   remember,
@@ -277,10 +279,13 @@ function AlbumBox() {
 }
 
 function RecordPanel() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const inputs = useVinyl((s) => s.inputs);
   const input = useVinyl((s) => s.input);
-  const rate = useVinyl((s) => s.rate);
+  const wanted = useVinyl((s) => s.rate);
+  const native = useVinyl(nativeRate);
+  const rate = fitRate(wanted, native);
+  const capped = rate !== wanted || (native !== null && native < 96_000);
   const recording = useVinyl((s) => sideState(s, s.side).phase === "recording");
   const restart = () => {
     const s = useVinyl.getState();
@@ -325,7 +330,7 @@ function RecordPanel() {
           [48_000, t("24 bit · 48 kHz")],
           [96_000, t("24 bit · 96 kHz")],
         ]}
-        disabled={recording}
+        disabled={recording || capped}
         onChange={(v) => {
           useVinyl.setState({ rate: v });
           remember((x) => {
@@ -334,6 +339,14 @@ function RecordPanel() {
           restart();
         }}
       />
+      {capped && native !== null && (
+        <Hint>
+          {t(
+            "This input runs at {0} kHz, so PsyAudio records at 48 kHz: 96 kHz would only make the file twice as large.",
+            { 0: (native / 1000).toLocaleString(i18n.language) },
+          )}
+        </Hint>
+      )}
       <Hint>
         {t(
           "PsyAudio does not set the level itself. Turn the preamp, the audio interface or the system's sound settings until the peaks lie in the range “good” to “loud”.",
