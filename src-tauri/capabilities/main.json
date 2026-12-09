@@ -50,6 +50,7 @@
     "allow-vinyl-stop",
     "allow-vinyl-side-from-file",
     "allow-vinyl-discard",
+    "allow-vinyl-search-album",
     "allow-search-discogs",
     "allow-verify-discogs-token",
     "allow-open-discogs-tokens",

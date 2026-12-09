@@ -11,7 +11,7 @@ use crate::i18n::t;
 use serde_json::Value;
 use std::time::{Duration, Instant};
 
-const API: &str = "https://api.discogs.com";
+pub(crate) const API: &str = "https://api.discogs.com";
 /// Releases fetched per lookup at most: a lookup stays a few seconds.
 const MAX_RELEASES: usize = 5;
 /// A track may be this many seconds longer or shorter than on the disc.
@@ -19,7 +19,7 @@ pub const TOLERANCE_S: i64 = 3;
 const INTERVAL: Duration = Duration::from_millis(1050);
 
 /// Percent-encoding for a query value.
-fn escape(v: &str) -> String {
+pub(crate) fn escape(v: &str) -> String {
     v.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'.' | b'-' | b'_' | b'~' => (b as char).to_string(),
@@ -96,7 +96,7 @@ fn clean_name(name: &str) -> String {
 }
 
 /// The credit line: names (or the name as printed, `anv`) with their joins.
-fn artists(v: &Value) -> String {
+pub(crate) fn artists(v: &Value) -> String {
     let Some(list) = v.as_array() else { return String::new() };
     let mut out = String::new();
     for (i, a) in list.iter().enumerate() {
@@ -114,7 +114,7 @@ fn artists(v: &Value) -> String {
 }
 
 /// "4:05" or "1:02:03" in seconds; None when Discogs has no length.
-fn seconds(d: &str) -> Option<i64> {
+pub(crate) fn seconds(d: &str) -> Option<i64> {
     let parts: Vec<&str> = d.trim().split(':').collect();
     if parts.len() < 2 || parts.iter().any(|p| p.is_empty() || !p.bytes().all(|b| b.is_ascii_digit())) {
         return None;
@@ -186,19 +186,19 @@ fn medium_meta(release: &Value, on: &[&&Value], m: u32, disc_total: u32, album_a
 
 /// Requests with the token in a header (an address ends up in messages), at most one per
 /// [`INTERVAL`]; "too many requests" waits and tries once more.
-struct Client {
+pub(crate) struct Client {
     agent: ureq::Agent,
     token: String,
     last: Option<Instant>,
 }
 
 impl Client {
-    fn new(token: &str) -> Client {
+    pub(crate) fn new(token: &str) -> Client {
         let agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(15))).http_status_as_error(false).build().into();
         Client { agent, token: token.trim().to_string(), last: None }
     }
 
-    fn get(&mut self, url: &str) -> Result<Value, String> {
+    pub(crate) fn get(&mut self, url: &str) -> Result<Value, String> {
         for attempt in 0..2 {
             if let Some(last) = self.last {
                 std::thread::sleep(INTERVAL.saturating_sub(last.elapsed()));

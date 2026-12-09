@@ -3,6 +3,7 @@
 
 use crate::state::AppState;
 use psyaudio_core::settings::Settings;
+use psyaudio_core::vinyl::album::{self, Album, Media};
 use psyaudio_core::vinyl::capture::{self, CaptureError, Done, Event, Recorder, Update};
 use psyaudio_core::vinyl::meter::Advice;
 use psyaudio_core::vinyl::side::{self, Side, SideError};
@@ -189,6 +190,92 @@ pub fn vinyl_discard(settings: Settings, path: String) -> Result<(), Problem> {
     })
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct AlbumTrackView {
+    pub position: String,
+    pub title: String,
+    pub artist: String,
+    pub secs: Option<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct AlbumSideView {
+    pub name: String,
+    pub tracks: Vec<AlbumTrackView>,
+    pub guessed: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct AlbumView {
+    pub source: String,
+    pub release_id: String,
+    pub artist: String,
+    pub album: String,
+    pub year: String,
+    pub country: String,
+    pub label: String,
+    pub catalog: String,
+    pub format: String,
+    pub sides: Vec<AlbumSideView>,
+    pub missing_lengths: usize,
+}
+
+impl From<Album> for AlbumView {
+    fn from(a: Album) -> Self {
+        AlbumView {
+            missing_lengths: a.missing_lengths(),
+            source: a.source,
+            release_id: a.release_id,
+            artist: a.artist,
+            album: a.album,
+            year: a.year,
+            country: a.country,
+            label: a.label,
+            catalog: a.catalog,
+            format: a.format,
+            sides: a
+                .sides
+                .into_iter()
+                .map(|s| AlbumSideView {
+                    name: s.name,
+                    guessed: s.guessed,
+                    tracks: s.tracks.into_iter().map(|t| AlbumTrackView { position: t.position, title: t.title, artist: t.artist, secs: t.secs }).collect(),
+                })
+                .collect(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct FoundView {
+    pub albums: Vec<AlbumView>,
+    /// Sentences in the reader's language, one per source that failed.
+    pub failed: Vec<String>,
+    pub discogs_skipped: bool,
+}
+
+fn media(name: &str) -> Media {
+    match name {
+        "vinyl" => Media::Vinyl,
+        "cassette" => Media::Cassette,
+        _ => Media::Both,
+    }
+}
+
+/// Searches MusicBrainz and (with a token) Discogs for the album of a record or tape: barcode,
+/// catalogue number or names; `media` is "vinyl", "cassette" or "both".
+#[tauri::command]
+pub async fn vinyl_search_album(settings: Settings, text: String, media: String) -> Result<FoundView, String> {
+    let token = settings.sources.discogs_token.clone();
+    let wanted = self::media(&media);
+    let found = tauri::async_runtime::spawn_blocking(move || album::search(&text, wanted, &token)).await.map_err(|e| e.to_string())?;
+    Ok(FoundView {
+        albums: found.albums.into_iter().map(AlbumView::from).collect(),
+        failed: found.failed.into_iter().map(|(_, why)| why).collect(),
+        discogs_skipped: found.discogs_skipped,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -211,5 +298,37 @@ mod tests {
     fn a_failed_start_reaches_the_window_as_a_word() {
         assert_eq!(serde_json::to_value(problem(&CaptureError::Denied)).unwrap(), "denied");
         assert_eq!(serde_json::to_value(Problem::Lossy).unwrap(), "lossy");
+    }
+
+    #[test]
+    fn the_media_filter_comes_as_a_word() {
+        assert_eq!(media("vinyl"), Media::Vinyl);
+        assert_eq!(media("cassette"), Media::Cassette);
+        assert_eq!(media("both"), Media::Both);
+    }
+
+    #[test]
+    fn an_album_reaches_the_window_with_its_sides_and_missing_lengths() {
+        use psyaudio_core::vinyl::album::{AlbumSide, AlbumTrack};
+        let a = Album {
+            source: "MusicBrainz".into(),
+            release_id: "release-1".into(),
+            artist: "Band".into(),
+            album: "Album".into(),
+            year: "1979".into(),
+            country: "DE".into(),
+            label: "Label".into(),
+            catalog: "ABC 1234".into(),
+            format: "Vinyl".into(),
+            sides: vec![AlbumSide {
+                name: "A".into(),
+                guessed: false,
+                tracks: vec![AlbumTrack { position: "A1".into(), title: "One".into(), artist: "Band".into(), secs: None }],
+            }],
+        };
+        let v = serde_json::to_value(AlbumView::from(a)).unwrap();
+        assert_eq!(v["missing_lengths"], 1);
+        assert_eq!(v["sides"][0]["tracks"][0]["position"], "A1");
+        assert!(v["sides"][0]["tracks"][0]["secs"].is_null());
     }
 }
