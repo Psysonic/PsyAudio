@@ -893,6 +893,7 @@
  "The recording stays until saved.": "The recording stays until saved.",
  "The same as for the CD ripper.": "The same as for the CD ripper.",
  "The side ends by itself after 10 s of silence after the music.": "The side ends by itself after 10 s of silence after the music.",
+ "The sound cannot be played: the system's media playback is missing or switched off.": "The sound cannot be played: the system's media playback is missing or switched off.",
  "The source folder's subfolders are rebuilt in the target folder, with the same file names.": "The source folder's subfolders are rebuilt in the target folder, with the same file names.",
  "The source has no side letters; PsyAudio split the tracks by running time. Check the sides.": "The source has no side letters; PsyAudio split the tracks by running time. Check the sides.",
  "The source's folder path is rebuilt inside the target folder (without the drive).": "The source's folder path is rebuilt inside the target folder (without the drive).",
