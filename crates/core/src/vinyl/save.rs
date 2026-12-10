@@ -145,6 +145,8 @@ pub struct SaveJob {
     pub side: PathBuf,
     /// Where the recordings and the cut tracks go meanwhile.
     pub temp: PathBuf,
+    /// Folders PsyAudio records sides to; only a side in one of them is put in the recycle bin.
+    pub own_dirs: Vec<PathBuf>,
     pub album: AlbumInfo,
     pub tracks: Vec<SaveTrack>,
     pub numbering: Numbering,
@@ -180,7 +182,7 @@ fn claim(plan: &mut Plan, jobs: &[(usize, Tags)]) -> Option<rip_folder::FolderCl
 
 /// Saves the tracks one after another; the last message is `Finished`.
 pub fn save_thread(job: SaveJob, cancel: Arc<AtomicBool>, tx: Sender<SaveMsg>) {
-    let SaveJob { mut plan, ffmpeg, side, temp, album, tracks, numbering, clean, notes, cover, folder_art, keep_raw } = job;
+    let SaveJob { mut plan, ffmpeg, side, temp, own_dirs, album, tracks, numbering, clean, notes, cover, folder_art, keep_raw } = job;
     let filter = clean::filter(clean);
     let _ = std::fs::create_dir_all(&temp);
     let mut jobs: Vec<(usize, Tags)> = Vec::new();
@@ -236,7 +238,7 @@ pub fn save_thread(job: SaveJob, cancel: Arc<AtomicBool>, tx: Sender<SaveMsg>) {
     }
     // only a recording of PsyAudio's own, and only when every track arrived
     let complete = !cancelled && failed == 0 && !outputs.is_empty();
-    let raw_removed = complete && !keep_raw && side::discard(&temp, &side).is_ok();
+    let raw_removed = complete && !keep_raw && side::discard(&own_dirs.iter().map(PathBuf::as_path).collect::<Vec<_>>(), &side).is_ok();
     let _ = tx.send(SaveMsg::Finished {
         saved: tracks.len().min(outputs.len()),
         failed,
@@ -353,6 +355,7 @@ mod tests {
             ffmpeg: ff,
             side: raw.clone(),
             temp: temp.clone(),
+            own_dirs: vec![temp.clone()],
             album: album(),
             tracks,
             numbering: Numbering::Position,

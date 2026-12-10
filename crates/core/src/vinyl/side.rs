@@ -79,7 +79,19 @@ pub fn from_file(path: &Path) -> Result<Side, SideError> {
     Ok(Side { path: path.to_path_buf(), secs: frames as f64 / rate as f64, rate, channels })
 }
 
-/// Where a new side is recorded: the temporary folder, a new name for every side.
+/// Where sides are recorded: a folder of PsyAudio's own beside its other data
+/// (%LOCALAPPDATA%\PsyAudio\Recordings, ~/.local/share/PsyAudio/Recordings, ~/Library/Application
+/// Support/PsyAudio/Recordings), not the temporary folder: on many Linux systems that lives in
+/// memory, and a side of 20 minutes would be lost with a crash or a restart.
+pub fn recordings_dir() -> PathBuf {
+    recordings_in(dirs::data_local_dir())
+}
+
+fn recordings_in(data: Option<PathBuf>) -> PathBuf {
+    data.unwrap_or_else(std::env::temp_dir).join("PsyAudio").join("Recordings")
+}
+
+/// Where a new side is recorded in `dir`: a new name for every side.
 pub fn new_path(dir: &Path, stamp: u64) -> PathBuf {
     dir.join(format!("PsyAudio side {stamp}.wav"))
 }
@@ -90,9 +102,10 @@ pub fn is_own(dir: &Path, p: &Path) -> bool {
 }
 
 /// A recorded side the user does not keep goes to the recycle bin, so a mistake can be undone;
-/// only PsyAudio's own side files are taken. Tests delete directly, leaving the bin alone.
-pub fn discard(dir: &Path, p: &Path) -> Result<(), String> {
-    if !is_own(dir, p) {
+/// only PsyAudio's own side files in one of `dirs` are taken (the recordings folder, and the
+/// temporary folder sides were recorded to before it). Tests delete directly, leaving the bin alone.
+pub fn discard(dirs: &[&Path], p: &Path) -> Result<(), String> {
+    if !dirs.iter().any(|d| is_own(d, p)) {
         return Err(format!("not a recorded side: {}", p.display()));
     }
     #[cfg(test)]
@@ -148,11 +161,21 @@ mod tests {
         std::fs::write(&own, b"x").unwrap();
         let other = dir.join("Album.wav");
         std::fs::write(&other, b"x").unwrap();
-        assert!(discard(&dir, &other).is_err());
+        assert!(discard(&[&dir], &other).is_err());
         assert!(other.exists());
         assert!(!is_own(&dir, &dir.join("PsyAudio side 42.flac")));
         assert!(!is_own(Path::new("/home/user/tmp"), &own));
-        discard(&dir, &own).unwrap();
+        let elsewhere = Path::new("/home/user/Recordings");
+        std::fs::write(&own, b"x").unwrap();
+        discard(&[elsewhere, &dir], &own).unwrap();
         assert!(!own.exists());
+    }
+
+    #[test]
+    fn sides_are_recorded_beside_the_data_not_in_the_temporary_folder() {
+        let data = PathBuf::from("/home/user/.local/share");
+        assert_eq!(recordings_in(Some(data.clone())), data.join("PsyAudio").join("Recordings"));
+        assert_eq!(recordings_in(None), std::env::temp_dir().join("PsyAudio").join("Recordings"));
+        assert!(recordings_dir().ends_with(Path::new("PsyAudio").join("Recordings")));
     }
 }

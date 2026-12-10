@@ -47,7 +47,7 @@ const side = { path: "/home/user/tmp/PsyAudio side 1.wav", secs: 1290, rate: 48_
 /** The event handler the last start got. */
 function lastHandler(): (e: VinylEvent) => void {
   const calls = vi.mocked(vinylStart).mock.calls;
-  return calls[calls.length - 1][4];
+  return calls[calls.length - 1][3];
 }
 
 const level = (over: Partial<Extract<VinylEvent, { kind: "Level" }>> = {}): VinylEvent => ({
@@ -113,7 +113,7 @@ describe("vinyl recording", () => {
     expect(nativeRate({ inputs: null, input: null })).toBeNull();
     useVinyl.setState({ inputs, input: null, rate: 96_000 });
     await startLevel();
-    expect(vi.mocked(vinylStart).mock.calls[0][2]).toBe(48_000);
+    expect(vi.mocked(vinylStart).mock.calls[0][1]).toBe(48_000);
     expect(useVinyl.getState().rate).toBe(96_000);
   });
 
@@ -125,7 +125,7 @@ describe("vinyl recording", () => {
 
   it("the test run measures only and keeps the loudest peak of each channel", async () => {
     await startLevel();
-    expect(vi.mocked(vinylStart).mock.calls[0].slice(1, 4)).toEqual([null, 48_000, false]);
+    expect(vi.mocked(vinylStart).mock.calls[0].slice(0, 3)).toEqual([null, 48_000, false]);
     expect(useVinyl.getState().sides.A.phase).toBe("level");
     lastHandler()(level({ peak_db: [-9, -20] }));
     lastHandler()(level({ peak_db: [-30, -11] }));
@@ -134,7 +134,7 @@ describe("vinyl recording", () => {
 
   it("a recording ends as a recorded side with the spots that clipped", async () => {
     await record();
-    expect(vi.mocked(vinylStart).mock.calls[0][3]).toBe(true);
+    expect(vi.mocked(vinylStart).mock.calls[0][2]).toBe(true);
     expect(useVinyl.getState().sides.A.phase).toBe("recording");
     lastHandler()({ kind: "Done", side, clips: [312.5], problem: null });
     const a = useVinyl.getState().sides.A;
