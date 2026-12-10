@@ -79,7 +79,7 @@ describe("vinyl page", () => {
     expect(screen.getByRole("radio", { name: "24 bit · 48 kHz" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "24 bit · 96 kHz" })).toBeDisabled();
     expect(screen.getByText(/This input runs at 48 kHz/)).toBeInTheDocument();
-    expect(vi.mocked(vinylStart).mock.calls[0][2]).toBe(48_000);
+    expect(vi.mocked(vinylStart).mock.calls[0][1]).toBe(48_000);
   });
 
   it("clipping during the test run is said in words, with the count", async () => {
