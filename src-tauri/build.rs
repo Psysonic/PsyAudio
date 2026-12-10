@@ -2,6 +2,7 @@
 /// window's capability grants explicitly.
 const COMMANDS: &[&str] = &[
     "frontend_ready",
+    "log_problem",
     "file_manager_menu",
     "load_settings",
     "save_settings",

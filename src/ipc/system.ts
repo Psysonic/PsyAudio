@@ -25,6 +25,25 @@ export function openFfmpegDownload(): Promise<void> {
   return invoke<void>("open_ffmpeg_download");
 }
 
+/** A thrown value as one readable line: the error's name and message where it has them. */
+export function describeError(e: unknown): string {
+  // DOMException (what a failed play() throws) is not an Error everywhere, so go by the fields
+  if (e && typeof e === "object" && "name" in e) {
+    const { name, message } = e as { name: unknown; message?: unknown };
+    return message ? `${String(name)}: ${String(message)}` : String(name);
+  }
+  return String(e);
+}
+
+/**
+ * Writes a problem of the window to the terminal PsyAudio was started from; the window's own
+ * console is out of reach there. Never fails: logging must not add a second problem.
+ */
+export function logProblem(text: string): void {
+  console.error(text);
+  invoke<void>("log_problem", { text }).catch(() => {});
+}
+
 export function systemInfo(): Promise<SystemInfo> {
   return invoke<SystemInfo>("system_info");
 }

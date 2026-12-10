@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-log-problem"
+description = "Enables the log_problem command without any pre-configured scope."
+commands.allow = ["log_problem"]
+
+[[permission]]
+identifier = "deny-log-problem"
+description = "Denies the log_problem command without any pre-configured scope."
+commands.deny = ["log_problem"]
