@@ -74,6 +74,9 @@ pub struct Meter {
     rate: u32,
     frames: u64,
     peak: Vec<f32>,
+    /// The peaks of the last reading that had samples, and the frame count at that reading.
+    shown: Vec<f32>,
+    read_at: u64,
     max: f32,
     run: Vec<usize>,
     clips: Vec<Clip>,
@@ -82,7 +85,17 @@ pub struct Meter {
 impl Meter {
     pub fn new(channels: usize, rate: u32) -> Self {
         let channels = channels.max(1);
-        Meter { channels, rate: rate.max(1), frames: 0, peak: vec![0.0; channels], max: 0.0, run: vec![0; channels], clips: Vec::new() }
+        Meter {
+            channels,
+            rate: rate.max(1),
+            frames: 0,
+            peak: vec![0.0; channels],
+            shown: vec![0.0; channels],
+            read_at: 0,
+            max: 0.0,
+            run: vec![0; channels],
+            clips: Vec::new(),
+        }
     }
 
     /// Takes the next interleaved samples; a frame cut between two calls is continued.
@@ -107,10 +120,17 @@ impl Meter {
     }
 
     /// The reading since the last look; the per-channel peaks start again from silence.
+    ///
+    /// A look with no new samples repeats the last peaks: a sound server may hand over its
+    /// samples in pieces longer than the time between two looks, and the meter would drop to
+    /// silence in between and flicker.
     pub fn read(&mut self) -> Reading {
-        let peak = std::mem::replace(&mut self.peak, vec![0.0; self.channels]);
-        self.max = peak.iter().copied().fold(self.max, f32::max);
-        Reading { peak_db: peak.into_iter().map(peak_db).collect(), max_db: peak_db(self.max), clips: self.clips.len() }
+        if self.frames > self.read_at {
+            self.shown = std::mem::replace(&mut self.peak, vec![0.0; self.channels]);
+            self.read_at = self.frames;
+        }
+        self.max = self.shown.iter().copied().fold(self.max, f32::max);
+        Reading { peak_db: self.shown.iter().copied().map(peak_db).collect(), max_db: peak_db(self.max), clips: self.clips.len() }
     }
 
     /// Every clip since the start, in order.
@@ -135,6 +155,18 @@ mod tests {
                 [v, v * 0.5]
             })
             .collect()
+    }
+
+    #[test]
+    fn a_look_without_new_samples_keeps_the_last_peaks() {
+        let mut m = Meter::new(2, 1000);
+        m.feed(&sine(0.5, 100));
+        let first = m.read();
+        assert_eq!(m.read().peak_db, first.peak_db, "nothing arrived in between");
+        m.feed(&sine(0.1, 100));
+        assert!((m.read().peak_db[0] - peak_db(0.1)).abs() < 0.1, "new samples replace them");
+        m.feed(&vec![0.0; 200]);
+        assert!(m.read().peak_db[0] < -100.0, "real silence still reads as silence");
     }
 
     #[test]
