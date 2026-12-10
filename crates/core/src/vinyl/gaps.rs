@@ -68,6 +68,10 @@ pub fn block_levels(samples: &[f32], channels: usize, rate: u32) -> Vec<f32> {
 /// Shortest pause that counts, in seconds.
 pub const MIN_GAP: f64 = 0.6;
 
+/// Below this a block carries no signal at all (digital silence), not even the noise of a record
+/// or tape, which lies far above it.
+const NO_SIGNAL_DB: f64 = -80.0;
+
 /// The pauses in `levels` (from [`block_levels`]), in order.
 pub fn find_gaps(levels: &[f32]) -> Vec<Gap> {
     if levels.len() < 3 {
@@ -75,7 +79,11 @@ pub fn find_gaps(levels: &[f32]) -> Vec<Gap> {
     }
     let raw: Vec<f64> = levels.iter().map(|&l| 20.0 * (l as f64).max(1e-6).log10()).collect();
     let db = median3(&raw);
-    let floor = percentile(&db, 0.005);
+    // the floor is the quietest part of the record itself: exact zeros before the needle drops
+    // (a USB turntable sends them) are no surface noise and would push the threshold far below
+    // every real pause
+    let signal: Vec<f64> = db.iter().copied().filter(|&d| d > NO_SIGNAL_DB).collect();
+    let floor = percentile(if signal.len() * 2 > db.len() { &signal } else { &db }, 0.005);
     let music = percentile(&db, 0.5);
     let threshold = floor + (0.35 * (music - floor)).max(6.0);
     let min_blocks = (MIN_GAP / BLOCK).round() as usize;
@@ -172,6 +180,21 @@ mod tests {
     fn tape_hiss_raises_the_threshold_with_it() {
         let s = side(&FIVE, 2.5, Aging { hiss_db: Some(-42.0), crackle_per_s: 3.0, seed: 3, ..CLEAN });
         near(&inner(&gaps_of(&s), &s), &s.cuts);
+    }
+
+    /// A USB turntable delivers exact zeros until the needle drops; those seconds are no part
+    /// of the record and must not set the floor, or the record's own pauses (surface noise
+    /// some 20 dB under the music) never get below the threshold.
+    #[test]
+    fn digital_silence_before_the_needle_does_not_hide_the_pauses() {
+        let s = side(&FIVE, 2.5, Aging { hiss_db: Some(-48.0), crackle_per_s: 3.0, seed: 4, ..CLEAN });
+        let lead = 10.0;
+        let mut samples = vec![0.0f32; (lead * fixtures::RATE as f64) as usize * 2];
+        samples.extend_from_slice(&s.samples);
+        let shifted = fixtures::Side { samples, cuts: s.cuts.iter().map(|c| c + lead).collect(), secs: s.secs + lead };
+        let g = gaps_of(&shifted);
+        near(&inner(&g, &shifted), &shifted.cuts);
+        assert!(g.first().is_some_and(|g| g.start < 0.05 && g.end >= lead), "the silence counts as lead-in: {g:?}");
     }
 
     #[test]
