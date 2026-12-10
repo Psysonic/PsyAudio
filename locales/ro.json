@@ -907,6 +907,7 @@
  "The recording stays until saved.": "Înregistrarea rămâne până la salvare.",
  "The same as for the CD ripper.": "La fel ca la extractorul de CD.",
  "The side ends by itself after 10 s of silence after the music.": "Fața se încheie singură după 10 s de liniște după muzică.",
+ "The sound cannot be played: the system's media playback is missing or switched off.": "Sunetul nu poate fi redat: redarea media a sistemului lipsește sau este dezactivată.",
  "The source folder's subfolders are rebuilt in the target folder, with the same file names.": "Subdosarele dosarului sursă sunt recreate în dosarul țintă, cu aceleași nume de fișiere.",
  "The source has no side letters; PsyAudio split the tracks by running time. Check the sides.": "Sursa nu are litere pentru fețe; PsyAudio a împărțit piesele după durată. Verifică fețele.",
  "The source's folder path is rebuilt inside the target folder (without the drive).": "Calea de dosare a sursei este recreată în dosarul țintă (fără unitate).",

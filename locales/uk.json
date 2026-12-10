@@ -907,6 +907,7 @@
  "The recording stays until saved.": "Запис лишається до збереження.",
  "The same as for the CD ripper.": "Те саме, що й у ріпері CD.",
  "The side ends by itself after 10 s of silence after the music.": "Сторона завершується сама після 10 s тиші після музики.",
+ "The sound cannot be played: the system's media playback is missing or switched off.": "Звук не відтворюється: системне відтворення медіа відсутнє або вимкнене.",
  "The source folder's subfolders are rebuilt in the target folder, with the same file names.": "Підтеки вихідної теки відтворюються в цільовій теці з тими самими назвами файлів.",
  "The source has no side letters; PsyAudio split the tracks by running time. Check the sides.": "У джерела немає літер сторін; PsyAudio розділило треки за тривалістю. Перевірте сторони.",
  "The source's folder path is rebuilt inside the target folder (without the drive).": "Шлях тек джерела відтворюється всередині цільової теки (без диска).",

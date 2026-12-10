@@ -893,6 +893,7 @@
  "The recording stays until saved.": "De opname blijft tot het opslaan.",
  "The same as for the CD ripper.": "Hetzelfde als bij de cd-ripper.",
  "The side ends by itself after 10 s of silence after the music.": "De kant stopt vanzelf na 10 s stilte na de muziek.",
+ "The sound cannot be played: the system's media playback is missing or switched off.": "Het geluid kan niet worden afgespeeld: de mediaweergave van het systeem ontbreekt of staat uit.",
  "The source folder's subfolders are rebuilt in the target folder, with the same file names.": "De submappen van de bronmap worden in de doelmap opnieuw opgebouwd, met dezelfde bestandsnamen.",
  "The source has no side letters; PsyAudio split the tracks by running time. Check the sides.": "De bron heeft geen kantletters; PsyAudio heeft de nummers op speelduur verdeeld. Controleer de kanten.",
  "The source's folder path is rebuilt inside the target folder (without the drive).": "Het mappad van de bron wordt in de doelmap opnieuw opgebouwd (zonder de drive).",
