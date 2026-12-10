@@ -15,6 +15,7 @@ Every version has its own section. The section of a version becomes the text of 
   - One strength (off, mild, medium, strong) removes clicks and lowers the hiss; a ten-second sample at the spot with the most clicks plays before and after, and under "Advanced" clicks and hiss are set on their own. A track can be left uncleaned.
   - Saving uses the CD ripper's format, folder, naming and cover; file names number the tracks as on the record (A1, A2) or counted through (01, 02), all sides go into one album folder with a short text file on how each was recorded, and the recording goes to the recycle bin once the side is saved, unless it is kept.
   - An input whose device runs slower than 96 kHz (most USB turntables run at 48 kHz) records at 48 kHz, with a note why: the sound server would only convert up and double the file for nothing (reported by Lincoln on Discord).
+  - The AppImage brings the media libraries the window needs to play sound, so "Listen" and the listening sample work on Linux; where sound cannot be played, PsyAudio says so instead of staying silent (reported by Lincoln on Discord).
   - The level meter no longer flickers on Linux, where the sound server hands over the samples in larger pieces (reported by Lincoln on Discord).
   - The page remembers its input, format, cleaning strength and naming. On Linux it records through the sound server (PipeWire or PulseAudio) where one runs, through ALSA otherwise.
 

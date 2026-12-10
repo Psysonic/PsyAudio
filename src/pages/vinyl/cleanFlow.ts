@@ -28,6 +28,7 @@ import {
   tracksBefore,
   wavPeaks,
 } from "./cleanSave";
+import { startPlaying } from "./playback";
 import { chooseCheckSide } from "./vinylFlow";
 
 /** The cleaning as chosen: the strength, or the own settings under "Advanced". */
@@ -165,7 +166,7 @@ export async function playSample(which: "before" | "after"): Promise<void> {
   audio.currentTime = offset;
   player = audio;
   setCleaning({ compare: which, playing: true });
-  await audio.play();
+  if (!(await startPlaying(audio))) stopSample();
 }
 
 /** Stops the sample. */
