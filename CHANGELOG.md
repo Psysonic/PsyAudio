@@ -17,6 +17,7 @@ Every version has its own section. The section of a version becomes the text of 
   - An input whose device runs slower than 96 kHz (most USB turntables run at 48 kHz) records at 48 kHz, with a note why: the sound server would only convert up and double the file for nothing (reported by Lincoln on Discord).
   - The AppImage brings the media libraries the window needs to play sound, so "Listen" and the listening sample work on Linux; where sound cannot be played, PsyAudio says so instead of staying silent (reported by Lincoln on Discord).
   - A side is recorded into a folder of PsyAudio's own beside its other data (Recordings), not into the temporary folder, which lives in memory on many Linux systems and would lose a side with a crash or restart (reported by Lincoln on Discord).
+  - Pauses are also found when the recording starts with digital silence before the needle drops, as a USB turntable sends it; before, that silence set the noise floor so low that no pause between tracks counted (reported by Lincoln on Discord).
   - The level meter no longer flickers on Linux, where the sound server hands over the samples in larger pieces (reported by Lincoln on Discord).
   - The page remembers its input, format, cleaning strength and naming. On Linux it records through the sound server (PipeWire or PulseAudio) where one runs, through ALSA otherwise.
 
