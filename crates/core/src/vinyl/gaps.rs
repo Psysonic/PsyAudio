@@ -68,9 +68,12 @@ pub fn block_levels(samples: &[f32], channels: usize, rate: u32) -> Vec<f32> {
 /// Shortest pause that counts, in seconds.
 pub const MIN_GAP: f64 = 0.6;
 
-/// Below this a block carries no signal at all (digital silence), not even the noise of a record
-/// or tape, which lies far above it.
-const NO_SIGNAL_DB: f64 = -80.0;
+/// How far under the typical level a block may lie and still count as part of the music span
+/// (the stretch from the first to the last of them): lead-in and run-out lie further down.
+const SPAN_DB: f64 = 20.0;
+
+/// A pause lies at least this far under the typical level of the music.
+const PAUSE_UNDER_DB: f64 = 12.0;
 
 /// The pauses in `levels` (from [`block_levels`]), in order.
 pub fn find_gaps(levels: &[f32]) -> Vec<Gap> {
@@ -79,13 +82,19 @@ pub fn find_gaps(levels: &[f32]) -> Vec<Gap> {
     }
     let raw: Vec<f64> = levels.iter().map(|&l| 20.0 * (l as f64).max(1e-6).log10()).collect();
     let db = median3(&raw);
-    // the floor is the quietest part of the record itself: exact zeros before the needle drops
-    // (a USB turntable sends them) are no surface noise and would push the threshold far below
-    // every real pause
-    let signal: Vec<f64> = db.iter().copied().filter(|&d| d > NO_SIGNAL_DB).collect();
-    let floor = percentile(if signal.len() * 2 > db.len() { &signal } else { &db }, 0.005);
     let music = percentile(&db, 0.5);
-    let threshold = floor + (0.35 * (music - floor)).max(6.0);
+    // the floor is the quietest part between the first and the last music: before the needle
+    // drops and after it lifts the input carries only the noise of the device (or exact zeros),
+    // far under the surface noise in the pauses, and would push the threshold below every pause
+    let loud = |d: &f64| *d > music - SPAN_DB;
+    let span = match (db.iter().position(loud), db.iter().rposition(loud)) {
+        (Some(a), Some(b)) if (b - a) * 2 > db.len() => &db[a..=b],
+        _ => &db[..],
+    };
+    let floor = percentile(span, 0.005);
+    // a pause lies well under the music; without one on the side the floor is the quietest
+    // music itself, and the cap keeps its softer passages from becoming pauses
+    let threshold = (floor + (0.35 * (music - floor)).max(6.0)).min(music - PAUSE_UNDER_DB);
     let min_blocks = (MIN_GAP / BLOCK).round() as usize;
 
     let mut gaps = Vec::new();
@@ -182,19 +191,37 @@ mod tests {
         near(&inner(&gaps_of(&s), &s), &s.cuts);
     }
 
-    /// A USB turntable delivers exact zeros until the needle drops; those seconds are no part
-    /// of the record and must not set the floor, or the record's own pauses (surface noise
-    /// some 20 dB under the music) never get below the threshold.
-    #[test]
-    fn digital_silence_before_the_needle_does_not_hide_the_pauses() {
-        let s = side(&FIVE, 2.5, Aging { hiss_db: Some(-48.0), crackle_per_s: 3.0, seed: 4, ..CLEAN });
-        let lead = 10.0;
-        let mut samples = vec![0.0f32; (lead * fixtures::RATE as f64) as usize * 2];
+    /// `s` with `lead` seconds of input before the needle drops: Gaussian-ish noise of `rms`
+    /// (0 for the exact zeros a USB turntable sends).
+    fn with_lead(s: fixtures::Side, lead: f64, rms: f32) -> fixtures::Side {
+        let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+        let mut noise = || {
+            let mut sum = 0.0f32;
+            for _ in 0..4 {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                sum += (seed >> 40) as f32 / (1u64 << 24) as f32 - 0.5;
+            }
+            sum * rms * 1.732
+        };
+        let mut samples: Vec<f32> = (0..(lead * fixtures::RATE as f64) as usize * 2).map(|_| noise()).collect();
         samples.extend_from_slice(&s.samples);
-        let shifted = fixtures::Side { samples, cuts: s.cuts.iter().map(|c| c + lead).collect(), secs: s.secs + lead };
-        let g = gaps_of(&shifted);
-        near(&inner(&g, &shifted), &shifted.cuts);
-        assert!(g.first().is_some_and(|g| g.start < 0.05 && g.end >= lead), "the silence counts as lead-in: {g:?}");
+        fixtures::Side { samples, cuts: s.cuts.iter().map(|c| c + lead).collect(), secs: s.secs + lead }
+    }
+
+    /// Before the needle drops the input carries no record: exact zeros or the noise of the
+    /// device, far under the surface noise in the pauses. Neither may set the floor, or the
+    /// pauses (some 20 dB under the music) never get below the threshold.
+    #[test]
+    fn the_input_before_the_needle_does_not_hide_the_pauses() {
+        for rms in [0.0, 10f32.powf(-79.0 / 20.0)] {
+            let s = side(&FIVE, 2.5, Aging { hiss_db: Some(-48.0), crackle_per_s: 3.0, seed: 4, ..CLEAN });
+            let shifted = with_lead(s, 10.0, rms);
+            let g = gaps_of(&shifted);
+            near(&inner(&g, &shifted), &shifted.cuts);
+            assert!(g.first().is_some_and(|g| g.start < 0.05 && g.end >= 10.0), "lead of {rms} counts as lead-in: {g:?}");
+        }
     }
 
     #[test]
