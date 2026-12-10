@@ -13,6 +13,7 @@
     "updater:allow-download-and-install",
     "process:allow-restart",
     "allow-frontend-ready",
+    "allow-log-problem",
     "allow-file-manager-menu",
     "allow-load-settings",
     "allow-save-settings",

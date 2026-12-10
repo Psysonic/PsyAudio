@@ -120,6 +120,7 @@ pub fn run() {
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             commands::frontend_ready,
+            commands::log_problem,
             commands::file_manager_menu,
             settings_cmd::load_settings,
             settings_cmd::save_settings,

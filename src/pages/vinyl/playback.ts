@@ -1,4 +1,5 @@
 import { i18n } from "../../i18n";
+import { describeError, logProblem } from "../../ipc/system";
 import { useUi } from "../../store/ui";
 
 /** Starts an audio element; when the system cannot play it, says so instead of staying silent. */
@@ -7,7 +8,10 @@ export async function startPlaying(audio: HTMLAudioElement): Promise<boolean> {
     await audio.play();
     return true;
   } catch (e) {
-    console.error("playback failed", e);
+    const media = audio.error
+      ? ` (media error ${audio.error.code}${audio.error.message ? `: ${audio.error.message}` : ""})`
+      : "";
+    logProblem(`playback failed: ${describeError(e)}${media}`);
     useUi
       .getState()
       .notify(
