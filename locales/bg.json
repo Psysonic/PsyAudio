@@ -893,6 +893,7 @@
  "The recording stays until saved.": "Записът остава до запазването.",
  "The same as for the CD ripper.": "Същото като при CD рипъра.",
  "The side ends by itself after 10 s of silence after the music.": "Страната приключва сама след 10 s тишина след музиката.",
+ "The sound cannot be played: the system's media playback is missing or switched off.": "Звукът не може да се възпроизведе: системното възпроизвеждане на медия липсва или е изключено.",
  "The source folder's subfolders are rebuilt in the target folder, with the same file names.": "Подпапките на изходната папка се пресъздават в целевата папка, със същите имена на файлове.",
  "The source has no side letters; PsyAudio split the tracks by running time. Check the sides.": "Източникът няма букви за страните; PsyAudio разпредели песните по продължителност. Проверете страните.",
  "The source's folder path is rebuilt inside the target folder (without the drive).": "Пътят на папките на източника се пресъздава в целевата папка (без устройството).",

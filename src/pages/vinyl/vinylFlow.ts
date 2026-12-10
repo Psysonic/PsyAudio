@@ -27,6 +27,7 @@ import {
 import { goClean } from "./cleanFlow";
 import { cleanOf } from "./cleanSave";
 import { firstToCheck } from "./cuts";
+import { startPlaying } from "./playback";
 import { firstSpot, hasLengths } from "./spots";
 
 /** File types a side recorded elsewhere may have: lossless only. */
@@ -294,7 +295,7 @@ export async function listen(at: number): Promise<void> {
   const audio = new Audio(url);
   playing = audio;
   audio.onended = () => URL.revokeObjectURL(url);
-  await audio.play();
+  await startPlaying(audio);
 }
 
 /** Stops what is playing. */

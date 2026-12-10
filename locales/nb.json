@@ -893,6 +893,7 @@
  "The recording stays until saved.": "Opptaket blir til det er lagret.",
  "The same as for the CD ripper.": "Det samme som for CD-ripperen.",
  "The side ends by itself after 10 s of silence after the music.": "Siden avsluttes av seg selv etter 10 s stillhet etter musikken.",
+ "The sound cannot be played: the system's media playback is missing or switched off.": "Lyden kan ikke spilles av: systemets medieavspilling mangler eller er slått av.",
  "The source folder's subfolders are rebuilt in the target folder, with the same file names.": "Undermappene i kildemappen bygges opp igjen i målmappen, med de samme filnavnene.",
  "The source has no side letters; PsyAudio split the tracks by running time. Check the sides.": "Kilden har ingen sidebokstaver; PsyAudio delte sporene etter spilletid. Kontroller sidene.",
  "The source's folder path is rebuilt inside the target folder (without the drive).": "Kildens mappesti bygges opp igjen inne i målmappen (uten stasjonen).",
