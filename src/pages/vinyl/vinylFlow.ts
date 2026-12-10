@@ -98,8 +98,6 @@ export async function loadInputs(): Promise<void> {
 
 /** Starts a run and routes its events to the side it belongs to. */
 async function start(side: SideName, record: boolean): Promise<void> {
-  const settings = useSettings.getState().settings;
-  if (!settings) return;
   const run = useVinyl.getState().run + 1;
   useVinyl.setState({ run, level: null, problem: null });
   setSide(side, {
@@ -127,7 +125,7 @@ async function start(side: SideName, record: boolean): Promise<void> {
     else setSide(side, { phase: "idle" });
   };
   try {
-    await vinylStart(settings, input, rate, record, onEvent);
+    await vinylStart(input, rate, record, onEvent);
   } catch (e) {
     useVinyl.setState({ problem: asProblem(e) });
     setSide(side, { phase: "idle" });

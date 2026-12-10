@@ -53,7 +53,6 @@ export function vinylInputs(): Promise<VinylInput[]> {
 
 /** Starts the test run (`record` false) or the recording of a side. */
 export function vinylStart(
-  settings: Settings,
   input: string | null,
   rate: number,
   record: boolean,
@@ -61,7 +60,7 @@ export function vinylStart(
 ): Promise<void> {
   const on = new Channel<VinylEvent>();
   on.onmessage = onEvent;
-  return invoke<void>("vinyl_start", { settings, input, rate, record, on });
+  return invoke<void>("vinyl_start", { input, rate, record, on });
 }
 
 export function vinylStop(): Promise<void> {
