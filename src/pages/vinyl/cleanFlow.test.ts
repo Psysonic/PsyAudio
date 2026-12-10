@@ -57,6 +57,7 @@ const finished = (failed = 0): SaveEvent => ({
   cancelled: false,
   folder: "/home/user/Music/Album",
   raw_removed: true,
+  raw_kept: null,
 });
 
 describe("cleaning and saving", () => {

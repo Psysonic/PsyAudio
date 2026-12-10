@@ -67,6 +67,14 @@ pub fn reveal_folder(path: String) {
     }
 }
 
+/// Opens the folder a file lies in with the file selected (Explorer, the desktop's file
+/// manager over D-Bus, Finder).
+#[tauri::command]
+pub fn reveal_file(app: tauri::AppHandle, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener().reveal_item_in_dir(&path).map_err(|e| e.to_string())
+}
+
 /// Opens a folder, creating it first (the converter's target folder may not exist yet).
 #[tauri::command]
 pub fn open_folder(path: String) -> Result<(), String> {

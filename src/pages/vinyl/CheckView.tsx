@@ -36,6 +36,7 @@ import {
   QUIET_S,
   snap,
 } from "./cuts";
+import { ResetCuts } from "./ResetCuts";
 import { SpotChip, SpotList } from "./SpotList";
 import { addCut, hasLengths, spotAt, spotNear, spots, toggleSpot } from "./spots";
 import { acceptCuts, backToRecording, listen } from "./vinylFlow";
@@ -544,6 +545,7 @@ export function CutList() {
   if (!hasLengths(review)) return <SpotList side={side} check={check} review={review} />;
   return (
     <div className="vinyl-cutlist">
+      <ResetCuts side={side} check={check} />
       <ol>
         {check.cuts.map((x, i) => {
           const c = checkCut(review, check.cuts, i);

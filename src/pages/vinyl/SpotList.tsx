@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { VinylReview } from "../../ipc/vinyl";
 import { type CheckState, type SideName, setCheck } from "../../store/vinyl";
 import { atTime, tenths } from "./CheckView";
+import { ResetCuts } from "./ResetCuts";
 import { isClear, spots, toggleSpot } from "./spots";
 
 /** "cut here" or "no cut" for a spot of a side without an album. */
@@ -32,6 +33,7 @@ export function SpotList({
   const lang = i18n.language;
   return (
     <div className="vinyl-cutlist">
+      <ResetCuts side={side} check={check} />
       <ol>
         {spots(review, check.cuts).map((s, i) => {
           const time = atTime(s.at, lang);

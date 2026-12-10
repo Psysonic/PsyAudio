@@ -30,6 +30,11 @@ export function readFileInfo(
   return invoke<void>("read_file_info", { items, on });
 }
 
+/** The folder a file lies in, with the file selected. */
+export function revealFile(path: string): Promise<void> {
+  return invoke<void>("reveal_file", { path });
+}
+
 export function revealFolder(path: string): Promise<void> {
   return invoke<void>("reveal_folder", { path });
 }

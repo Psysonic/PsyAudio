@@ -32,6 +32,7 @@
     "allow-preview-name",
     "allow-tags-from-name",
     "allow-open-folder",
+    "allow-reveal-file",
     "allow-effect-catalogue",
     "allow-effect-lines",
     "allow-check-existing",
