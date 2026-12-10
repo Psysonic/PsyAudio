@@ -220,6 +220,8 @@ export type SaveEvent =
       cancelled: boolean;
       folder: string | null;
       raw_removed: boolean;
+      /** The recording PsyAudio made, when it was kept. */
+      raw_kept: string | null;
     };
 
 export interface SaveRequest {

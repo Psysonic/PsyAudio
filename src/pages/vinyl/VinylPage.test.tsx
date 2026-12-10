@@ -19,6 +19,10 @@ vi.mock("../../ipc/vinyl", () => ({
   vinylPreviewName: vi.fn(() => Promise.resolve("/home/user/Music/Album/A1 - One.flac")),
 }));
 // the CD ripper's own settings are tested with the CD page
+vi.mock("../../ipc/files", async (orig) => ({
+  ...(await orig<typeof import("../../ipc/files")>()),
+  revealFile: vi.fn(() => Promise.resolve()),
+}));
 vi.mock("../cd/RipPanels", () => ({
   RipFormatPanel: () => null,
   RipFolderField: () => null,
@@ -28,6 +32,7 @@ vi.mock("../cd/RipPanels", () => ({
 
 import { i18n } from "../../i18n";
 import type { Settings } from "../../ipc/bindings/Settings";
+import { revealFile } from "../../ipc/files";
 import {
   type Album,
   type SaveEvent,
@@ -541,11 +546,41 @@ describe("cleaning and saving a side", () => {
         cancelled: false,
         folder: "/home/user/Music/Album",
         raw_removed: true,
+        raw_kept: null,
       }),
     );
     expect(screen.getByRole("heading", { name: "Side A is saved" })).toBeInTheDocument();
     expect(screen.getAllByText("saved")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Open folder" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Record side B" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show recording" })).toBeNull();
+  });
+
+  it("a kept recording is named after saving and shown in its folder", async () => {
+    useVinyl.setState({ step: "save" });
+    await act(async () => {
+      render(<VinylPage />);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save side A" }));
+    });
+    const on = vi.mocked(vinylSave).mock.calls[0]?.[2] as (e: SaveEvent) => void;
+    const kept = "/home/user/.local/share/PsyAudio/Recordings/PsyAudio side 1.wav";
+    act(() =>
+      on({
+        kind: "Finished",
+        saved: 2,
+        failed: 0,
+        cancelled: false,
+        folder: "/home/user/Music/Album",
+        raw_removed: false,
+        raw_kept: kept,
+      }),
+    );
+    expect(screen.getByText(/Recording kept/)).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Show recording" }));
+    });
+    expect(revealFile).toHaveBeenCalledWith(kept);
   });
 });

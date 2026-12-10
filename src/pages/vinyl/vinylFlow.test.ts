@@ -25,17 +25,27 @@ import {
   vinylStart,
 } from "../../ipc/vinyl";
 import { useSettings } from "../../store/settings";
-import { currentCheck, initialVinyl, nextLevel, sideState, useVinyl } from "../../store/vinyl";
+import {
+  currentCheck,
+  initialVinyl,
+  nextLevel,
+  setCheck,
+  sideState,
+  useVinyl,
+} from "../../store/vinyl";
+import { firstToCheck } from "./cuts";
 import {
   acceptCuts,
   changeAlbum,
   checkCuts,
+  cutsMoved,
   fitRate,
   loadInputs,
   nativeRate,
   record,
   recordAgain,
   remember,
+  resetCuts,
   restoreChoices,
   sideFromFile,
   startLevel,
@@ -283,6 +293,19 @@ describe("checking the cuts", () => {
     expect(currentCheck(sideState(s, "A"))?.accepted).toBe(true);
     expect(sideState(s, "A").ticks).toEqual([true, true, true]);
     expect(s.cleaning.sample).toBe(115);
+  });
+
+  it("moved cuts go back to the suggestion, at the first cut to look at", async () => {
+    useVinyl.setState({ sides: { A: recorded("A") } });
+    await checkCuts();
+    const now = () => currentCheck(sideState(useVinyl.getState(), "A"));
+    expect(cutsMoved(now() ?? { review: null, cuts: [] })).toBe(false);
+    setCheck("A", { cuts: [103, 160], index: 0 });
+    expect(cutsMoved(now() ?? { review: null, cuts: [] })).toBe(true);
+    resetCuts("A");
+    expect(now()?.cuts).toEqual([103, 150.4]);
+    expect(now()?.index).toBe(firstToCheck(review, review.cuts));
+    expect(cutsMoved(now() ?? { review: null, cuts: [] })).toBe(false);
   });
 
   it("a side that cannot be read says so", async () => {

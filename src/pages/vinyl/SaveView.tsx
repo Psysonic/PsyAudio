@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Disc,
+  FileAudio,
   FolderOpen,
   RotateCcw,
   Square,
@@ -12,6 +13,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fmtLen } from "../../format";
 import { plural } from "../../i18n";
+import { revealFile } from "../../ipc/files";
 import { openFolder } from "../../ipc/naming";
 import { vinylPreviewName } from "../../ipc/vinyl";
 import { FooterBar } from "../../shell/FooterBar";
@@ -75,11 +77,26 @@ export function SaveView() {
                 t(plural(f.saved, "1 track", "{0} tracks"), { 0: String(f.saved) }),
                 isOff(clean) ? t("not cleaned") : cleanText(clean, t),
                 f.raw_removed ? t("Recording moved to the recycle bin") : null,
+                f.raw_kept ? t("Recording kept") : null,
               ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
           </div>
+          {f.raw_kept && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                revealFile(f.raw_kept ?? "").catch((e: unknown) =>
+                  useUi.getState().notify(String(e)),
+                )
+              }
+            >
+              <FileAudio size={16} />
+              {t("Show recording")}
+            </button>
+          )}
           {f.folder && (
             <button
               type="button"

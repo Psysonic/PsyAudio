@@ -114,6 +114,7 @@ pub fn run() {
     }
     builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         // new versions: the release's latest.json, each download checked against the public key
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -129,6 +130,7 @@ pub fn run() {
             files_cmd::read_file_info,
             files_cmd::reveal_folder,
             files_cmd::open_folder,
+            files_cmd::reveal_file,
             files_cmd::input_extensions,
             tools_cmd::encode_options,
             tools_cmd::tool_status,

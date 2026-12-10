@@ -163,9 +163,23 @@ pub struct SaveJob {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "kind")]
 pub enum SaveMsg {
-    Progress { row: usize, fraction: f32 },
-    TrackDone { row: usize, problem: Option<String> },
-    Finished { saved: usize, failed: usize, cancelled: bool, folder: Option<String>, raw_removed: bool },
+    Progress {
+        row: usize,
+        fraction: f32,
+    },
+    TrackDone {
+        row: usize,
+        problem: Option<String>,
+    },
+    /// `raw_kept`: the recording PsyAudio made, when it stays by choice after a complete save.
+    Finished {
+        saved: usize,
+        failed: usize,
+        cancelled: bool,
+        folder: Option<String>,
+        raw_removed: bool,
+        raw_kept: Option<String>,
+    },
 }
 
 /// The name of the cut track in the temp folder: its row, so names never clash.
@@ -238,13 +252,17 @@ pub fn save_thread(job: SaveJob, cancel: Arc<AtomicBool>, tx: Sender<SaveMsg>) {
     }
     // only a recording of PsyAudio's own, and only when every track arrived
     let complete = !cancelled && failed == 0 && !outputs.is_empty();
-    let raw_removed = complete && !keep_raw && side::discard(&own_dirs.iter().map(PathBuf::as_path).collect::<Vec<_>>(), &side).is_ok();
+    let own_dirs: Vec<&Path> = own_dirs.iter().map(PathBuf::as_path).collect();
+    let raw_removed = complete && !keep_raw && side::discard(&own_dirs, &side).is_ok();
+    // a kept recording of PsyAudio's own is shown; a file taken from elsewhere the user knows
+    let raw_kept = (complete && keep_raw && own_dirs.iter().any(|d| side::is_own(d, &side))).then(|| side.to_string_lossy().into_owned());
     let _ = tx.send(SaveMsg::Finished {
         saved: tracks.len().min(outputs.len()),
         failed,
         cancelled,
         folder: folder.map(|f| f.to_string_lossy().into_owned()),
         raw_removed,
+        raw_kept,
     });
 }
 
@@ -309,11 +327,18 @@ mod tests {
 
     #[test]
     fn messages_reach_the_window_with_their_kind() {
-        let v =
-            serde_json::to_value(SaveMsg::Finished { saved: 5, failed: 0, cancelled: false, folder: Some("/home/user/Music/Band".into()), raw_removed: true })
-                .unwrap();
+        let v = serde_json::to_value(SaveMsg::Finished {
+            saved: 5,
+            failed: 0,
+            cancelled: false,
+            folder: Some("/home/user/Music/Band".into()),
+            raw_removed: true,
+            raw_kept: None,
+        })
+        .unwrap();
         assert_eq!(v["kind"], "Finished");
         assert_eq!(v["raw_removed"], true);
+        assert!(v["raw_kept"].is_null());
         let n: Numbering = serde_json::from_str("\"position\"").unwrap();
         assert_eq!(n, Numbering::Position);
     }
@@ -368,8 +393,9 @@ mod tests {
         let (tx, rx) = channel();
         save_thread(job, Arc::new(AtomicBool::new(false)), tx);
         let msgs: Vec<SaveMsg> = rx.into_iter().collect();
-        let Some(SaveMsg::Finished { saved, failed, cancelled, folder, raw_removed }) = msgs.last().cloned() else { panic!("{msgs:?}") };
+        let Some(SaveMsg::Finished { saved, failed, cancelled, folder, raw_removed, raw_kept }) = msgs.last().cloned() else { panic!("{msgs:?}") };
         assert_eq!((saved, failed, cancelled, raw_removed), (2, 0, false, false), "{msgs:?}");
+        assert_eq!(raw_kept, Some(raw.to_string_lossy().into_owned()), "a kept recording of its own is named");
         let folder = PathBuf::from(folder.unwrap());
         assert_eq!(folder, dir.join("out").join("Album"));
         let first = folder.join("A1 - Title 1.flac");

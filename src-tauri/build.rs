@@ -21,6 +21,7 @@ const COMMANDS: &[&str] = &[
     "preview_name",
     "tags_from_name",
     "open_folder",
+    "reveal_file",
     "effect_catalogue",
     "effect_lines",
     "check_existing",

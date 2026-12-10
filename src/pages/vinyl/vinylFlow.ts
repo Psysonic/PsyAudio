@@ -4,6 +4,7 @@ import {
   type VinylEvent,
   type VinylInput,
   type VinylProblem,
+  type VinylReview,
   vinylDiscard,
   vinylInputs,
   vinylReview,
@@ -269,6 +270,23 @@ export async function chooseCheckSide(side: SideName): Promise<void> {
 /** Back to recording the current side, to record it again. */
 export function backToRecording(): void {
   useVinyl.setState({ step: "record" });
+}
+
+/** Whether the cuts of a check were moved away from the suggestion. */
+export function cutsMoved(check: { review: VinylReview | null; cuts: number[] }): boolean {
+  const suggested = check.review?.cuts;
+  if (!suggested) return false;
+  return suggested.length !== check.cuts.length || suggested.some((c, i) => c !== check.cuts[i]);
+}
+
+/** Puts the cuts of a side back where the check suggested them, at the first one to look at. */
+export function resetCuts(side: SideName): void {
+  const review = currentCheck(sideState(useVinyl.getState(), side))?.review;
+  if (!review) return;
+  const index = hasLengths(review)
+    ? firstToCheck(review, review.cuts)
+    : firstSpot(review, review.cuts);
+  setCheck(side, { cuts: [...review.cuts], index });
 }
 
 /** The cuts of the current side are taken; on to cleaning it. */

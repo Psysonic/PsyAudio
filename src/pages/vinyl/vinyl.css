@@ -452,6 +452,11 @@
   flex-direction: column;
   min-height: 100%;
 }
+.vinyl-cutlist-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-3);
+}
 .vinyl-cutlist ol {
   display: flex;
   flex-direction: column;
