@@ -279,6 +279,19 @@ mod tests {
         }
     }
 
+    /// Listening plays WAV bytes through a blob URL; without `media-src blob:` the policy falls
+    /// back to `default-src 'self'` and WebKitGTK refuses the source (media error 4). The build
+    /// inlines small font files as data URLs, so `font-src` needs `data:`.
+    #[test]
+    fn content_policy_lets_blob_audio_and_inlined_fonts_load() {
+        let conf: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let csp = &conf["app"]["security"]["csp"];
+        for (directive, source) in [("media-src", "blob:"), ("font-src", "data:")] {
+            let value = csp[directive].as_str().unwrap_or_default();
+            assert!(value.split_whitespace().any(|s| s == source), "{directive} must allow {source}, is {value:?}");
+        }
+    }
+
     use super::*;
     use std::ffi::OsString;
     use std::path::Path;
