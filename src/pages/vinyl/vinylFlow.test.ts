@@ -22,6 +22,7 @@ import {
   vinylInputs,
   vinylReview,
   vinylSideFromFile,
+  vinylSnippet,
   vinylStart,
 } from "../../ipc/vinyl";
 import { useSettings } from "../../store/settings";
@@ -40,8 +41,11 @@ import {
   checkCuts,
   cutsMoved,
   fitRate,
+  listen,
+  listenedAt,
   loadInputs,
   nativeRate,
+  nextAlbum,
   record,
   recordAgain,
   remember,
@@ -210,6 +214,36 @@ describe("vinyl recording", () => {
     expect(useVinyl.getState().sides.A.recorded).toEqual(side);
   });
 
+  it("the next album starts afresh at choosing it; input, format and choices stay", async () => {
+    useVinyl.setState({
+      input: "line-in",
+      rate: 96_000,
+      numbering: "counted",
+      keepRaw: true,
+      search: { text: "Band Album", media: "cassette", busy: false, found: null, index: 2 },
+    });
+    useVinyl.setState((s) => ({ cleaning: { ...s.cleaning, strength: "strong" } }));
+    takeAlbum(false);
+    await record();
+    lastHandler()({ kind: "Done", side, clips: [], problem: null });
+    const run = useVinyl.getState().run;
+    nextAlbum();
+    const s = useVinyl.getState();
+    expect(s).toMatchObject({
+      step: "album",
+      album: null,
+      side: "A",
+      input: "line-in",
+      rate: 96_000,
+      numbering: "counted",
+      keepRaw: true,
+      search: { text: "", media: "cassette", found: null, index: 0 },
+    });
+    expect(s.cleaning.strength).toBe("strong");
+    expect(s.sides.A.recorded).toBeNull();
+    expect(s.run).toBeGreaterThan(run);
+  });
+
   it("going back from a test run ends it", async () => {
     takeAlbum(false);
     await startLevel();
@@ -306,6 +340,37 @@ describe("checking the cuts", () => {
     expect(now()?.cuts).toEqual([103, 150.4]);
     expect(now()?.index).toBe(firstToCheck(review, review.cuts));
     expect(cutsMoved(now() ?? { review: null, cuts: [] })).toBe(false);
+  });
+
+  it("listening shows where it plays, a second press stops it, and so does its end", async () => {
+    const pause = vi.fn();
+    class FakeAudio {
+      static last: FakeAudio | null = null;
+      constructor() {
+        FakeAudio.last = this;
+      }
+      currentTime = 1.5;
+      onended: (() => void) | null = null;
+      play = () => Promise.resolve();
+      pause = pause;
+    }
+    vi.stubGlobal("Audio", FakeAudio);
+    vi.stubGlobal("URL", { createObjectURL: () => "blob:x", revokeObjectURL: vi.fn() });
+    vi.mocked(vinylSnippet).mockResolvedValue(new ArrayBuffer(0));
+    useVinyl.setState({ sides: { A: recorded("A") } });
+    await listen(103);
+    expect(vinylSnippet).toHaveBeenCalledWith(side.path, 100, 106);
+    expect(useVinyl.getState().listening).toEqual({ from: 100, to: 106 });
+    expect(listenedAt()).toBe(101.5);
+    await listen(103);
+    expect(pause).toHaveBeenCalled();
+    expect(useVinyl.getState().listening).toBeNull();
+    expect(listenedAt()).toBeNull();
+    await listen(150);
+    expect(useVinyl.getState().listening).toEqual({ from: 147, to: 153 });
+    FakeAudio.last?.onended?.();
+    expect(useVinyl.getState().listening).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it("a side that cannot be read says so", async () => {

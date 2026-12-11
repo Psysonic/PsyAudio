@@ -103,6 +103,9 @@
   --wave-bg: var(--ctp-crust);
   /* the side before cleaning, drawn behind the cleaned one */
   --wave-behind: var(--ctp-surface2);
+  /* while a side is heard: the line at the spot playing and the part played before it */
+  --waveform-playhead: var(--text-primary);
+  --waveform-played: color-mix(in srgb, var(--text-primary) 7%, transparent);
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;

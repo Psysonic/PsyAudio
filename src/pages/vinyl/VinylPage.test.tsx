@@ -40,10 +40,11 @@ import {
   vinylInputs,
   vinylSave,
   vinylSearchAlbum,
+  vinylSnippet,
   vinylStart,
 } from "../../ipc/vinyl";
 import { useSettings } from "../../store/settings";
-import { initialVinyl, setSide, useVinyl } from "../../store/vinyl";
+import { initialVinyl, type SideState, setSide, useVinyl } from "../../store/vinyl";
 import { sideHeading } from "./AlbumSearch";
 import { atTime, signed } from "./CheckView";
 import { LevelMeter, meterPos } from "./LevelMeter";
@@ -70,7 +71,14 @@ describe("vinyl page", () => {
     expect(screen.getByRole("heading", { name: "Set the level" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "USB Audio CODEC (default)" })).toBeInTheDocument();
     expect(screen.getByText("Record", { selector: "li" })).toHaveAttribute("aria-current", "step");
-    expect(screen.getByText("Choose album", { selector: "li" })).toHaveClass("done");
+    const steps = within(screen.getByRole("navigation", { name: "Steps" }));
+    const back = steps.getByRole("button", { name: "Choose album" });
+    expect(back.closest("li")).toHaveClass("done");
+    expect(steps.queryByRole("button", { name: "Check cuts" })).toBeNull();
+    await act(async () => {
+      fireEvent.click(back);
+    });
+    expect(useVinyl.getState().step).toBe("album");
   });
 
   it("an input that runs at 48 kHz locks the format to 48 kHz and says why", async () => {
@@ -361,15 +369,50 @@ describe("checking the cuts on the page", () => {
     expect(screen.getByRole("slider")).toHaveAttribute("aria-valuetext", "1:43.1");
   });
 
-  it("the list in the right column chooses a cut", async () => {
+  it("the list in the right column names the track each cut begins and chooses it", async () => {
+    const tracks = ["One", "Two", "Three"].map((title, k) => ({
+      position: `A${k + 1}`,
+      title,
+      artist: "Band",
+      secs: review.expected[k] ?? null,
+    }));
+    useVinyl.setState({ album: { ...album, sides: [{ name: "A", guessed: false, tracks }] } });
     await act(async () => {
       render(<VinylPage />);
     });
-    const cards = screen.getAllByRole("button", { name: /→/ });
+    const cards = screen.getAllByRole("button", { name: /A[23] (Two|Three)/ });
     expect(cards).toHaveLength(2);
+    expect(cards[0]).toHaveAccessibleName(/A2 Two/);
+    expect(cards[1]).toHaveAccessibleName(/A3 Three/);
     expect(cards[1]).toHaveAttribute("aria-current", "true");
     fireEvent.click(cards[0]);
-    expect(screen.getByRole("heading", { name: "Cut 1 · 1 → 2" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Cut 1 · A1 → A2" })).toBeInTheDocument();
+  });
+
+  it("while a cut is heard a line runs through the magnifier and “Listen” stops it", async () => {
+    vi.stubGlobal(
+      "Audio",
+      class {
+        currentTime = 0;
+        onended = null;
+        play = () => Promise.resolve();
+        pause = () => {};
+      },
+    );
+    vi.stubGlobal("URL", { createObjectURL: () => "blob:x", revokeObjectURL: () => {} });
+    vi.mocked(vinylSnippet).mockResolvedValue(new ArrayBuffer(0));
+    const { container } = await act(async () => render(<VinylPage />));
+    expect(container.querySelector(".vinyl-playhead")).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Listen" }));
+    });
+    expect(container.querySelector(".vinyl-playhead")).not.toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    });
+    expect(container.querySelector(".vinyl-playhead")).toBeNull();
+    expect(screen.getByRole("button", { name: "Listen" })).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it("times and lengths are written in the reader's language", () => {
@@ -554,6 +597,40 @@ describe("cleaning and saving a side", () => {
     expect(screen.getByRole("button", { name: "Open folder" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Record side B" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Show recording" })).toBeNull();
+  });
+
+  it("once every side is saved, the next album starts at choosing it", async () => {
+    const finished = {
+      kind: "Finished" as const,
+      saved: 2,
+      failed: 0,
+      cancelled: false,
+      folder: "/home/user/Music/Album",
+      raw_removed: true,
+      raw_kept: null,
+    };
+    useVinyl.setState((s) => ({
+      step: "save",
+      sides: {
+        ...s.sides,
+        B: {
+          ...(s.sides.A as SideState),
+          save: { rows: [], running: false, error: null, finished },
+        },
+      },
+    }));
+    await act(async () => {
+      render(<VinylPage />);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save side A" }));
+    });
+    const on = vi.mocked(vinylSave).mock.calls[0]?.[2] as (e: SaveEvent) => void;
+    act(() => on(finished));
+    expect(screen.getByText("Every side is saved.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next album" }));
+    expect(useVinyl.getState()).toMatchObject({ step: "album", album: null });
+    expect(useVinyl.getState().sides.A?.recorded).toBeNull();
   });
 
   it("a kept recording is named after saving and shown in its folder", async () => {

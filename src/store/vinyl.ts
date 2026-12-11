@@ -129,6 +129,8 @@ export interface VinylState {
   keepRaw: boolean;
   /** The choices were taken from the settings (once per session). */
   restored: boolean;
+  /** Seconds of the side heard around a cut, while it plays. */
+  listening: { from: number; to: number } | null;
 }
 
 export const emptySide = (): SideState => ({
@@ -169,6 +171,7 @@ export const initialVinyl = (): VinylState => ({
   numbering: "position",
   keepRaw: false,
   restored: false,
+  listening: null,
 });
 
 export const useVinyl = create<VinylState>(() => initialVinyl());

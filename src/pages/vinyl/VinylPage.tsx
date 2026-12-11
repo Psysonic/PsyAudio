@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { useShallow } from "zustand/react/shallow";
 import { fmtLen } from "../../format";
 import type { LevelAdvice, VinylProblem } from "../../ipc/vinyl";
 import { FooterBar } from "../../shell/FooterBar";
@@ -34,6 +35,7 @@ import { CheckFooter, CheckView, CutList } from "./CheckView";
 import { CleanFooter, CleanTracks, CleanView } from "./CleanView";
 import { LevelMeter } from "./LevelMeter";
 import { SaveFooter, SavePanel, SaveView } from "./SaveView";
+import { goToStep, reachableSteps } from "./steps";
 import {
   changeAlbum,
   checkCuts,
@@ -55,8 +57,14 @@ import "./vinyl.css";
 
 type T = (key: string, values?: Record<string, string>) => string;
 
-/** The steps of a side in the order they are done. */
-const FLOW = ["Choose album", "Record", "Check cuts", "Clean", "Save"] as const;
+/** The steps of a side in the order they are done, with their names. */
+const FLOW: [VinylStep, string][] = [
+  ["album", "Choose album"],
+  ["record", "Record"],
+  ["check", "Check cuts"],
+  ["clean", "Clean"],
+  ["save", "Save"],
+];
 
 /** The place of every step of the page in {@link FLOW}. */
 const FLOW_STEP: Record<VinylStep, number> = { album: 0, record: 1, check: 2, clean: 3, save: 4 };
@@ -109,25 +117,38 @@ export function adviceText(level: LevelState | null, t: T): string {
   return t("Good level.");
 }
 
-/** The steps in a row: done, now, still to come. */
+/** The steps in a row: done, now, still to come; a step that can be gone to is a button. */
 function FlowSteps({ now }: { now: number }) {
   const { t } = useTranslation();
+  const open = useVinyl(useShallow((s) => [...reachableSteps(s)]));
   return (
     <nav className="flow" aria-label={t("Steps")}>
       <ol>
-        {FLOW.map((step, i) => (
-          <li
-            key={step}
-            className={i < now ? "done" : i === now ? "now" : undefined}
-            aria-current={i === now ? "step" : undefined}
-          >
-            {i < now ? <Check size={14} /> : i === now ? <Circle size={14} /> : null}
-            {t(step)}
-            {i + 1 < FLOW.length && (
-              <ChevronRight size={14} className="flow-sep" aria-hidden="true" />
-            )}
-          </li>
-        ))}
+        {FLOW.map(([step, name], i) => {
+          const icon = i < now ? <Check size={14} /> : i === now ? <Circle size={14} /> : null;
+          return (
+            <li
+              key={step}
+              className={i < now ? "done" : i === now ? "now" : undefined}
+              aria-current={i === now ? "step" : undefined}
+            >
+              {open.includes(step) ? (
+                <button type="button" className="flow-go" onClick={() => void goToStep(step)}>
+                  {icon}
+                  {t(name)}
+                </button>
+              ) : (
+                <>
+                  {icon}
+                  {t(name)}
+                </>
+              )}
+              {i + 1 < FLOW.length && (
+                <ChevronRight size={14} className="flow-sep" aria-hidden="true" />
+              )}
+            </li>
+          );
+        })}
       </ol>
     </nav>
   );
