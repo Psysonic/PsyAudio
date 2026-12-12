@@ -618,6 +618,7 @@
  "Pattern": "模式",
  "Pattern does not match": "模式不匹配",
  "Pause {0} s": "停顿 {0} 秒",
+ "Applause {0} s": "掌声 {0} 秒",
  "Peak to target level": "峰值到目标电平",
  "Peak {0} dBFS": "峰值 {0} dBFS",
  "Performance": "性能",

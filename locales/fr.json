@@ -628,6 +628,7 @@
  "Pattern": "Motif",
  "Pattern does not match": "Le motif ne correspond pas",
  "Pause {0} s": "Pause {0} s",
+ "Applause {0} s": "Applaudissements {0} s",
  "Peak to target level": "Crête au niveau cible",
  "Peak {0} dBFS": "Crête {0} dBFS",
  "Performance": "Performances",

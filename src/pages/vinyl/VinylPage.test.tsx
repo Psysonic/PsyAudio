@@ -482,6 +482,25 @@ describe("checking the cuts of a side without an album", () => {
     expect(cuts()).toEqual([150.4, 185]);
   });
 
+  it("names applause as applause", async () => {
+    const check = useVinyl.getState().sides.A?.check;
+    if (!check) throw new Error("no check");
+    const gaps = review.gaps.map((g) => (g.start === 184 ? { ...g, applause: true } : g));
+    useVinyl.setState({
+      sides: {
+        A: {
+          ...useVinyl.getState().sides.A!,
+          check: { ...check, review: { ...review, gaps }, cuts: [103, 186] },
+        },
+      },
+    });
+    await act(async () => {
+      render(<VinylPage />);
+    });
+    expect(screen.getAllByText("Applause 2.0 s").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Pause 2.0 s").length).toBeGreaterThan(0);
+  });
+
   it("“cut here” and Enter switch the spot under the magnifier", async () => {
     await act(async () => {
       render(<VinylPage />);

@@ -628,6 +628,7 @@
  "Pattern": "Pattern",
  "Pattern does not match": "Pattern does not match",
  "Pause {0} s": "Pause {0} s",
+ "Applause {0} s": "Applause {0} s",
  "Peak to target level": "Peak to target level",
  "Peak {0} dBFS": "Peak {0} dBFS",
  "Performance": "Performance",

@@ -16,7 +16,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fmtLen } from "../../format";
-import type { Album, VinylReview } from "../../ipc/vinyl";
+import type { Album, VinylGap, VinylReview } from "../../ipc/vinyl";
 import { FooterBar } from "../../shell/FooterBar";
 import {
   type CheckState,
@@ -29,6 +29,7 @@ import {
 import {
   bestPause,
   checkCut,
+  cutPoint,
   fitsIn,
   fittingCount,
   gapAt,
@@ -288,10 +289,11 @@ export function CheckView() {
   const oe = Math.min(300, tickEvery(review.secs));
   for (let s = 0; s <= review.secs; s += oe) overviewTicks.push(s);
 
-  const label = (g: { start: number; end: number }) => {
+  const label = (g: VinylGap) => {
     const secs = tenths(g.end - g.start, lang);
-    const base =
-      g.end - g.start >= QUIET_S
+    const base = g.applause
+      ? t("Applause {0} s", { 0: secs })
+      : g.end - g.start >= QUIET_S
         ? t("Pause {0} s", { 0: secs })
         : t("quiet spot {0} s", { 0: secs });
     return byLength && g !== here && fitsIn(review, cuts, index, g)
@@ -465,7 +467,7 @@ export function CheckView() {
               <span
                 key={g.start}
                 className={`vinyl-gap-label${byLength && fitsIn(review, cuts, index, g) ? " fits" : ""}`}
-                style={{ left: `${xOf((g.start + g.end) / 2, from, to) * 100}%` }}
+                style={{ left: `${xOf(cutPoint(g), from, to) * 100}%` }}
               >
                 {label(g)}
               </span>
@@ -600,7 +602,9 @@ export function CutList() {
             c.off !== null
               ? t("Length {0} s", { 0: signed(c.off, lang) })
               : c.gap
-                ? t("Pause {0} s", { 0: tenths(c.gap.end - c.gap.start, lang) })
+                ? t(c.gap.applause ? "Applause {0} s" : "Pause {0} s", {
+                    0: tenths(c.gap.end - c.gap.start, lang),
+                  })
                 : t("no pause here");
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: a cut is known by its number

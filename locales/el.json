@@ -628,6 +628,7 @@
  "Pattern": "Μοτίβο",
  "Pattern does not match": "Το μοτίβο δεν ταιριάζει",
  "Pause {0} s": "Παύση {0} s",
+ "Applause {0} s": "Χειροκρότημα {0} s",
  "Peak to target level": "Κορυφή στο επίπεδο στόχο",
  "Peak {0} dBFS": "Κορυφή {0} dBFS",
  "Performance": "Απόδοση",

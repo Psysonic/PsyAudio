@@ -638,6 +638,7 @@
  "Pattern": "Model",
  "Pattern does not match": "Modelul nu se potrivește",
  "Pause {0} s": "Pauză {0} s",
+ "Applause {0} s": "Aplauze {0} s",
  "Peak to target level": "Vârf la nivelul țintă",
  "Peak {0} dBFS": "Vârf {0} dBFS",
  "Performance": "Performanță",

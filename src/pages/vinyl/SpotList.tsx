@@ -38,9 +38,11 @@ export function SpotList({
         {spots(review, check.cuts).map((s, i) => {
           const time = atTime(s.at, lang);
           const why = s.gap
-            ? isClear(s.gap)
-              ? t("Pause {0} s", { 0: tenths(s.gap.end - s.gap.start, lang) })
-              : t("quiet spot {0} s", { 0: tenths(s.gap.end - s.gap.start, lang) })
+            ? s.gap.applause
+              ? t("Applause {0} s", { 0: tenths(s.gap.end - s.gap.start, lang) })
+              : isClear(s.gap)
+                ? t("Pause {0} s", { 0: tenths(s.gap.end - s.gap.start, lang) })
+                : t("quiet spot {0} s", { 0: tenths(s.gap.end - s.gap.start, lang) })
             : t("set by hand");
           return (
             <li

@@ -4,14 +4,30 @@ import type { VinylGap, VinylReview } from "../../ipc/vinyl";
 export const FITS_S = 3;
 /** A pause shorter than this is a quiet spot inside a track rather than a pause between two. */
 export const QUIET_S = 1.5;
-/** A mark dropped this close to a pause goes to its middle. */
+/** A mark dropped this close to a pause goes where a cut in it belongs. */
 export const SNAP_S = 0.4;
 
-/** The pauses between the music, without the lead-in and the run-out. */
+/** A track is at least this long, in seconds; shorter is a piece of one. */
+const MIN_TRACK_S = 20;
+
+/**
+ * The pauses between the music, without the lead-in and the run-out. Applause with no track
+ * before or after it on the side belongs to the track it is next to and is left out too.
+ */
 export function innerGaps(r: VinylReview): VinylGap[] {
   return r.gaps.filter(
-    (g) => g.start >= r.start - 1e-6 && g.end <= r.end + 1e-6 && g.end > r.start && g.start < r.end,
+    (g) =>
+      g.start >= r.start - 1e-6 &&
+      g.end <= r.end + 1e-6 &&
+      g.end > r.start &&
+      g.start < r.end &&
+      !(g.applause && (g.start - r.start < MIN_TRACK_S || r.end - g.end < MIN_TRACK_S)),
   );
+}
+
+/** Where a cut in a pause goes: its middle, or the end of applause. */
+export function cutPoint(g: VinylGap): number {
+  return g.applause ? g.end : (g.start + g.end) / 2;
 }
 
 /** The pause a point lies in, if any. */
@@ -19,10 +35,14 @@ export function gapAt(r: VinylReview, at: number): VinylGap | undefined {
   return innerGaps(r).find((g) => at >= g.start && at <= g.end);
 }
 
-/** Where the tracks on both sides of a cut end and start: a cut in a pause leaves the pause out. */
+/**
+ * Where the tracks on both sides of a cut end and start: a cut in a pause leaves the pause out,
+ * applause stays with the track before.
+ */
 function border(r: VinylReview, at: number): [number, number] {
   const g = gapAt(r, at);
-  return g ? [g.start, g.end] : [at, at];
+  if (!g) return [at, at];
+  return g.applause ? [g.end, g.end] : [g.start, g.end];
 }
 
 /** The music of every track between the cuts. */
@@ -82,24 +102,24 @@ export function moveCut(r: VinylReview, cuts: number[], i: number, at: number): 
   return next;
 }
 
-/** A point near a pause goes to its middle; `free` (Alt held) keeps it where it is. */
+/** A point near a pause goes where a cut in it belongs; `free` (Alt held) keeps it where it is. */
 export function snap(r: VinylReview, at: number, free = false): number {
   if (free) return at;
   const g = innerGaps(r).find((g) => at >= g.start - SNAP_S && at <= g.end + SNAP_S);
-  return g ? (g.start + g.end) / 2 : at;
+  return g ? cutPoint(g) : at;
 }
 
 /** Whether moving cut `i` into pause `g` makes both tracks beside it fit their lengths. */
 export function fitsIn(r: VinylReview, cuts: number[], i: number, g: VinylGap): boolean {
   const moved = [...cuts];
-  moved[i] = (g.start + g.end) / 2;
+  moved[i] = cutPoint(g);
   const off = offBy(r, moved);
   return [off[i], off[i + 1]].every((d) => d === null || d === undefined || Math.abs(d) <= FITS_S);
 }
 
 /**
  * The pause cut `i` belongs in: between its neighbours, the one where both tracks beside it come
- * closest to their lengths; without lengths, the clear pause nearest to it. Its middle, or null.
+ * closest to their lengths; without lengths, the clear pause nearest to it. Where a cut in it goes, or null.
  */
 export function bestPause(r: VinylReview, cuts: number[], i: number): number | null {
   const lo = cuts[i - 1] ?? r.start;
@@ -109,13 +129,12 @@ export function bestPause(r: VinylReview, cuts: number[], i: number): number | n
   if (candidates.length === 0) return null;
   const known = (r.expected[i] ?? null) !== null || (r.expected[i + 1] ?? null) !== null;
   const score = (g: VinylGap) => {
-    if (!known)
-      return Math.abs((g.start + g.end) / 2 - at) + (g.end - g.start >= QUIET_S ? 0 : 1e6);
+    if (!known) return Math.abs(cutPoint(g) - at) + (g.end - g.start >= QUIET_S ? 0 : 1e6);
     const moved = [...cuts];
-    moved[i] = (g.start + g.end) / 2;
+    moved[i] = cutPoint(g);
     const off = offBy(r, moved);
     return Math.abs(off[i] ?? 0) + Math.abs(off[i + 1] ?? 0);
   };
   const best = candidates.reduce((a, b) => (score(b) < score(a) ? b : a));
-  return (best.start + best.end) / 2;
+  return cutPoint(best);
 }

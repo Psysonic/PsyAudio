@@ -15,6 +15,7 @@ pub mod capture;
 pub mod clean;
 pub mod gaps;
 pub mod meter;
+pub mod noise;
 pub mod raw;
 pub mod review;
 pub mod save;

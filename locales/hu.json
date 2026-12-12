@@ -628,6 +628,7 @@
  "Pattern": "Minta",
  "Pattern does not match": "A minta nem illeszkedik",
  "Pause {0} s": "Szünet {0} s",
+ "Applause {0} s": "Taps {0} s",
  "Peak to target level": "Csúcs a célszintre",
  "Peak {0} dBFS": "Csúcs {0} dBFS",
  "Performance": "Teljesítmény",

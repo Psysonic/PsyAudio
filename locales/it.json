@@ -628,6 +628,7 @@
  "Pattern": "Schema",
  "Pattern does not match": "Lo schema non corrisponde",
  "Pause {0} s": "Pausa {0} s",
+ "Applause {0} s": "Applausi {0} s",
  "Peak to target level": "Picco al livello di destinazione",
  "Peak {0} dBFS": "Picco {0} dBFS",
  "Performance": "Prestazioni",

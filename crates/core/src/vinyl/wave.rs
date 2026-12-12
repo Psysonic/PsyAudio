@@ -15,6 +15,7 @@ use symphonia::core::probe::Hint;
 use symphonia::core::units::Time;
 
 use super::gaps::{block_levels, BLOCK};
+use super::noise::Flatness;
 
 /// Length of one waveform step in seconds.
 pub const STEP: f64 = 0.02;
@@ -27,6 +28,8 @@ pub struct Wave {
     pub channels: u16,
     /// Level of every 100-ms block, as [`block_levels`] gives it.
     pub levels: Vec<f32>,
+    /// Spectral flatness of every 100-ms block, as [`super::noise::block_noise`] gives it.
+    pub noise: Vec<f32>,
     /// Loudest sample of every 20-ms step over all channels, 0 (silence) to 255 (full scale).
     pub peaks: Vec<u8>,
     /// Clicks found in every second of the side, see [`Clicks`].
@@ -121,6 +124,8 @@ pub struct Scan {
     in_step: usize,
     frames: u64,
     levels: Vec<f32>,
+    noise: Vec<f32>,
+    flatness: Flatness,
     peaks: Vec<u8>,
     clicks: Clicks,
 }
@@ -138,6 +143,8 @@ impl Scan {
             in_step: 0,
             frames: 0,
             levels: Vec::new(),
+            noise: Vec::new(),
+            flatness: Flatness::new(channels, rate),
             peaks: Vec::new(),
             clicks: Clicks::new(channels, rate),
         }
@@ -159,6 +166,7 @@ impl Scan {
         let whole = self.pending.len() / self.block * self.block;
         if whole > 0 {
             self.levels.extend(block_levels(&self.pending[..whole], self.channels, self.rate));
+            self.noise.extend(self.flatness.blocks(&self.pending[..whole]));
             self.pending.drain(..whole);
         }
     }
@@ -175,12 +183,14 @@ impl Scan {
         }
         if !self.pending.is_empty() {
             self.levels.extend(block_levels(&self.pending, self.channels, self.rate));
+            self.noise.extend(self.flatness.blocks(&self.pending));
         }
         Wave {
             secs: self.frames as f64 / self.rate as f64,
             rate: self.rate,
             channels: self.channels as u16,
             levels: self.levels,
+            noise: self.noise,
             peaks: self.peaks,
             clicks: self.clicks.finish(),
         }
@@ -314,6 +324,7 @@ mod tests {
         }
         let w = scan.finish();
         assert_eq!(w.levels, block_levels(&s.samples, 2, fixtures::RATE));
+        assert_eq!(w.noise, super::super::noise::block_noise(&s.samples, 2, fixtures::RATE));
         assert!((w.secs - s.secs).abs() < 1e-6);
         assert_eq!(w.peaks.len(), (s.secs / STEP).ceil() as usize);
     }

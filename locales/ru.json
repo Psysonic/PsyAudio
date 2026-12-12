@@ -638,6 +638,7 @@
  "Pattern": "Шаблон",
  "Pattern does not match": "Шаблон не подходит",
  "Pause {0} s": "Пауза {0} с",
+ "Applause {0} s": "Аплодисменты {0} с",
  "Peak to target level": "Пик к целевому уровню",
  "Peak {0} dBFS": "Пик {0} dBFS",
  "Performance": "Производительность",

@@ -1,5 +1,5 @@
 import type { VinylGap, VinylReview } from "../../ipc/vinyl";
-import { innerGaps, QUIET_S, snap } from "./cuts";
+import { cutPoint, innerGaps, QUIET_S, snap } from "./cuts";
 
 /**
  * Without an album nothing says how many tracks a side has: the check then lists every place a
@@ -7,7 +7,7 @@ import { innerGaps, QUIET_S, snap } from "./cuts";
  * and a cut set by hand away from any pause is a spot of its own.
  */
 export interface Spot {
-  /** Where it is cut, or the middle of its pause while it is not. */
+  /** Where it is cut, or where a cut in its pause would go while it is not. */
   at: number;
   /** The pause it lies in; undefined for a cut set in the middle of music. */
   gap: VinylGap | undefined;
@@ -32,7 +32,7 @@ export function spots(r: VinylReview, cuts: number[]): Spot[] {
   const gaps = innerGaps(r);
   const out: Spot[] = gaps.map((g) => {
     const cut = cuts.find((c) => inGap(g, c));
-    return { at: cut ?? (g.start + g.end) / 2, gap: g, on: cut !== undefined };
+    return { at: cut ?? cutPoint(g), gap: g, on: cut !== undefined };
   });
   for (const c of cuts)
     if (!gaps.some((g) => inGap(g, c))) out.push({ at: c, gap: undefined, on: true });
@@ -68,7 +68,7 @@ export function spotNear(r: VinylReview, cuts: number[], at: number, within: num
   return best;
 }
 
-/** The cuts with spot `i` switched: cut in the middle of its pause, or no longer cut. */
+/** The cuts with spot `i` switched: cut where its pause takes a cut, or no longer cut. */
 export function toggleSpot(r: VinylReview, cuts: number[], i: number): number[] {
   const s = spots(r, cuts)[i];
   if (!s) return cuts;
