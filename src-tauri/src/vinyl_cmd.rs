@@ -6,6 +6,7 @@ use psyaudio_core::settings::Settings;
 use psyaudio_core::vinyl::album::{self, Album, Media};
 use psyaudio_core::vinyl::capture::{self, CaptureError, Done, Event, Recorder, Update};
 use psyaudio_core::vinyl::clean::{self, Clean};
+use psyaudio_core::vinyl::gaps::GapKind;
 use psyaudio_core::vinyl::meter::Advice;
 use psyaudio_core::vinyl::review::{self, Review};
 use psyaudio_core::vinyl::save::{self, AlbumInfo, Notes, Numbering, SaveJob, SaveMsg, SaveTrack};
@@ -290,6 +291,8 @@ pub async fn vinyl_search_album(settings: Settings, text: String, media: String)
 pub struct GapView {
     pub start: f64,
     pub end: f64,
+    /// Applause rather than a pause: a cut in it goes at its end.
+    pub applause: bool,
 }
 
 /// A side ready for checking its cuts: the waveform and the cuts suggested.
@@ -320,7 +323,7 @@ impl ReviewView {
             end: r.end,
             speed: r.speed,
             cuts: r.cuts,
-            gaps: r.gaps.iter().map(|g| GapView { start: g.start, end: g.end }).collect(),
+            gaps: r.gaps.iter().map(|g| GapView { start: g.start, end: g.end, applause: g.kind == GapKind::Applause }).collect(),
             expected: r.expected,
             clicks: w.clicks,
         }
@@ -336,7 +339,7 @@ pub async fn vinyl_review(path: String, lengths: Vec<Option<f64>>) -> Result<Rev
             eprintln!("reading the side: {why}");
             Problem::Unreadable
         })?;
-        let r = review::review(&w.levels, w.secs, &lengths);
+        let r = review::review(&w.levels, &w.noise, w.secs, &lengths);
         Ok(ReviewView::new(w, r))
     })
     .await
@@ -569,19 +572,23 @@ mod tests {
     #[test]
     fn a_review_reaches_the_window_with_its_waveform_and_pauses() {
         use psyaudio_core::vinyl::gaps::Gap;
-        let w = wave::Wave { secs: 10.0, rate: 48_000, channels: 2, levels: vec![], peaks: vec![0, 128, 255], clicks: vec![0, 3] };
+        let w = wave::Wave { secs: 10.0, rate: 48_000, channels: 2, levels: vec![], noise: vec![], peaks: vec![0, 128, 255], clicks: vec![0, 3] };
         let r = Review {
             start: 1.0,
             end: 9.0,
             speed: 1.0,
             cuts: vec![5.0],
-            gaps: vec![Gap { start: 4.0, end: 6.0, depth_db: 40.0 }],
+            gaps: vec![
+                Gap { start: 4.0, end: 6.0, depth_db: 40.0, kind: GapKind::Pause },
+                Gap { start: 7.0, end: 8.5, depth_db: 1.0, kind: GapKind::Applause },
+            ],
             expected: vec![Some(4.0), None],
         };
         let v = serde_json::to_value(ReviewView::new(w, r)).unwrap();
         assert_eq!(v["peaks"], serde_json::json!([0, 128, 255]));
         assert_eq!(v["step"], wave::STEP);
-        assert_eq!(v["gaps"][0], serde_json::json!({ "start": 4.0, "end": 6.0 }));
+        assert_eq!(v["gaps"][0], serde_json::json!({ "start": 4.0, "end": 6.0, "applause": false }));
+        assert_eq!(v["gaps"][1], serde_json::json!({ "start": 7.0, "end": 8.5, "applause": true }));
         assert!(v["expected"][1].is_null());
         assert_eq!(v["clicks"], serde_json::json!([0, 3]));
     }

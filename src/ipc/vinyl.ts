@@ -127,6 +127,8 @@ export function vinylSearchAlbum(
 export interface VinylGap {
   start: number;
   end: number;
+  /** Applause rather than a pause: a cut in it goes at its end, the applause stays with the track before. */
+  applause?: boolean;
 }
 
 /** A recorded side with its waveform and the cuts suggested. */

@@ -34,7 +34,7 @@ import {
   startSave,
 } from "./cleanFlow";
 import { isOff, saveAlbum, sideTracks, trackBounds } from "./cleanSave";
-import { remember } from "./vinylFlow";
+import { nextAlbum, remember } from "./vinylFlow";
 
 /** The side being saved: album, tracks with their state, and the result once it came. */
 export function SaveView() {
@@ -347,6 +347,12 @@ export function SaveFooter() {
             {nextState?.recorded
               ? t("Next: side {0}", { 0: next })
               : t("Record side {0}", { 0: next })}
+          </button>
+        )}
+        {!next && (
+          <button type="button" className="btn primary" onClick={nextAlbum}>
+            <Disc size={16} />
+            {t("Next album")}
           </button>
         )}
       </FooterBar>

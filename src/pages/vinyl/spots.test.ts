@@ -71,3 +71,19 @@ describe("the spots of a side without an album", () => {
     expect(spotNear(r, [103, 185], 130, 1)).toBe(-1);
   });
 });
+
+describe("the spots of a live side", () => {
+  it("applause is offered at its end, where the next track begins", () => {
+    const r: VinylReview = {
+      ...side([null, null]),
+      cuts: [],
+      gaps: [
+        { start: 0, end: 2 },
+        { start: 95, end: 101, applause: true },
+        { start: 248, end: 252 },
+      ],
+    };
+    expect(spots(r, [])[0]?.at).toBe(101);
+    expect(toggleSpot(r, [], 0)).toEqual([101]);
+  });
+});

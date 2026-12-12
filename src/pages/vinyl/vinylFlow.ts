@@ -17,6 +17,7 @@ import {
 import { useSettings } from "../../store/settings";
 import {
   currentCheck,
+  initialVinyl,
   nextLevel,
   type SideName,
   setCheck,
@@ -227,6 +228,30 @@ export async function changeAlbum(): Promise<void> {
   useVinyl.setState((s) => ({ step: "album", run: s.run + 1, level: null, problem: null }));
 }
 
+/** Every side is saved: a fresh start at choosing the next album. The input, the format and the
+ * choices for cleaning and naming stay. */
+export function nextAlbum(): void {
+  const s = useVinyl.getState();
+  const fresh = initialVinyl();
+  useVinyl.setState({
+    ...fresh,
+    inputs: s.inputs,
+    input: s.input,
+    rate: s.rate,
+    numbering: s.numbering,
+    keepRaw: s.keepRaw,
+    restored: s.restored,
+    cleaning: {
+      ...fresh.cleaning,
+      strength: s.cleaning.strength,
+      advanced: s.cleaning.advanced,
+      own: s.cleaning.own,
+    },
+    search: { ...fresh.search, media: s.search.media },
+    run: s.run + 1,
+  });
+}
+
 /** The album lengths of a side's tracks; empty without an album. */
 export function sideLengths(side: SideName): (number | null)[] {
   const album = useVinyl.getState().album;
@@ -301,21 +326,37 @@ export const LISTEN_S = 3;
 
 let playing: HTMLAudioElement | null = null;
 
-/** Plays the side around a point; a second call stops the first. */
+/** Plays the side around a point; pressed again while it plays, it stops. */
 export async function listen(at: number): Promise<void> {
   const rec = sideState(useVinyl.getState(), useVinyl.getState().side).recorded;
   if (!rec) return;
-  playing?.pause();
-  const bytes = await vinylSnippet(rec.path, Math.max(0, at - LISTEN_S), at + LISTEN_S);
+  if (playing) {
+    stopListening();
+    return;
+  }
+  const from = Math.max(0, at - LISTEN_S);
+  const to = at + LISTEN_S;
+  const bytes = await vinylSnippet(rec.path, from, to);
   const url = URL.createObjectURL(new Blob([bytes], { type: "audio/wav" }));
   const audio = new Audio(url);
   playing = audio;
-  audio.onended = () => URL.revokeObjectURL(url);
-  await startPlaying(audio);
+  useVinyl.setState({ listening: { from, to } });
+  audio.onended = () => {
+    URL.revokeObjectURL(url);
+    if (playing === audio) stopListening();
+  };
+  if (!(await startPlaying(audio)) && playing === audio) stopListening();
+}
+
+/** The second of the side playing now; null when nothing plays. */
+export function listenedAt(): number | null {
+  const heard = useVinyl.getState().listening;
+  return playing && heard ? heard.from + playing.currentTime : null;
 }
 
 /** Stops what is playing. */
 export function stopListening(): void {
   playing?.pause();
   playing = null;
+  if (useVinyl.getState().listening) useVinyl.setState({ listening: null });
 }

@@ -6,6 +6,7 @@ import {
   firstToCheck,
   fitsIn,
   fittingCount,
+  innerGaps,
   moveCut,
   offBy,
   snap,
@@ -70,5 +71,48 @@ describe("the cuts of a side", () => {
   it("a cut stays between its neighbours", () => {
     expect(moveCut(album, [103, 185], 0, 300)).toEqual([184.9, 185]);
     expect(moveCut(album, [103, 185], 0, -5)).toEqual([2.1, 185]);
+  });
+});
+
+/** A live side: lead-in to 2 s, applause from 95 to 101 s running into the next track, run-out. */
+const live: VinylReview = {
+  secs: 200,
+  step: 0.02,
+  peaks: [],
+  start: 2,
+  end: 196,
+  speed: 1,
+  cuts: [101],
+  gaps: [
+    { start: 0, end: 2 },
+    { start: 95, end: 101, applause: true },
+    { start: 196, end: 200 },
+  ],
+  expected: [99, 95],
+};
+
+describe("the cuts of a live side", () => {
+  it("a cut near applause goes to its end and the applause counts to the track before", () => {
+    expect(snap(live, 97)).toBe(101);
+    expect(trackLengths(live, [101])).toEqual([99, 95]);
+    expect(offBy(live, [101])).toEqual([0, 0]);
+  });
+
+  it("the best place for a cut in applause is its end", () => {
+    expect(bestPause(live, [90], 0)).toBe(101);
+  });
+});
+
+describe("applause at the edges of a side", () => {
+  it("is no place for a cut", () => {
+    const r: VinylReview = {
+      ...live,
+      gaps: [
+        { start: 2.5, end: 8, applause: true },
+        { start: 95, end: 101, applause: true },
+        { start: 185, end: 196, applause: true },
+      ],
+    };
+    expect(innerGaps(r)).toEqual([{ start: 95, end: 101, applause: true }]);
   });
 });

@@ -8,8 +8,11 @@
 //! pause earns. A quiet spot inside a track is a pause too, but a choice there makes two tracks
 //! miss their lengths, so a real pause nearby wins. Where no pause fits, the cut goes where the
 //! lengths say. Without lengths every clear pause becomes a cut.
+//!
+//! Applause between two live tracks is a place for a border too; the border sits at its end, so
+//! the applause counts to the track before.
 
-use super::gaps::Gap;
+use super::gaps::{Gap, GapKind};
 
 /// One cut of a side.
 #[derive(Debug, Clone, PartialEq)]
@@ -37,14 +40,17 @@ pub struct Plan {
 /// album gives (`None` for a track without a length). An empty `lengths` means no album.
 pub fn align(gaps: &[Gap], secs: f64, lengths: &[Option<f64>]) -> Plan {
     let edge = 0.05;
-    let lead = gaps.iter().position(|g| g.start < edge);
-    let tail = gaps.iter().rposition(|g| g.end > secs - edge).filter(|&t| Some(t) != lead);
+    let pause = |g: &Gap| g.kind == GapKind::Pause;
+    let lead = gaps.iter().position(|g| pause(g) && g.start < edge);
+    let tail = gaps.iter().rposition(|g| pause(g) && g.end > secs - edge).filter(|&t| Some(t) != lead);
     let start = lead.map_or(0.0, |i| gaps[i].end);
     let end = tail.map_or(secs, |i| gaps[i].start);
-    let inner: Vec<usize> = (0..gaps.len()).filter(|&i| Some(i) != lead && Some(i) != tail).collect();
+    // applause with no track before or after it on the side belongs to the track it is next to
+    let lone = |g: &Gap| g.kind == GapKind::Applause && (g.start - start < MIN_TRACK || end - g.end < MIN_TRACK);
+    let inner: Vec<usize> = (0..gaps.len()).filter(|&i| Some(i) != lead && Some(i) != tail && !lone(&gaps[i])).collect();
 
     if lengths.is_empty() {
-        let cuts: Vec<Cut> = inner.iter().filter(|&&i| gaps[i].secs() >= NO_ALBUM_MIN_GAP).map(|&i| Cut { at: gaps[i].middle(), gap: Some(i) }).collect();
+        let cuts: Vec<Cut> = inner.iter().filter(|&&i| gaps[i].secs() >= NO_ALBUM_MIN_GAP).map(|&i| Cut { at: gaps[i].cut_at(), gap: Some(i) }).collect();
         let off_by = vec![None; cuts.len() + 1];
         return Plan { start, end, cuts, speed: 1.0, off_by };
     }
@@ -66,6 +72,9 @@ pub fn align(gaps: &[Gap], secs: f64, lengths: &[Option<f64>]) -> Plan {
     Plan { start, end, cuts, speed, off_by }
 }
 
+/// A track is at least this long; shorter is a piece of one.
+const MIN_TRACK: f64 = 20.0;
+
 /// Without an album, a pause shorter than this stays inside a track: quiet spots are shorter.
 pub const NO_ALBUM_MIN_GAP: f64 = 1.5;
 
@@ -82,26 +91,44 @@ struct Place {
 /// What a point without a pause costs; small, so that a pause a few seconds off still wins.
 const NO_PAUSE: f64 = 0.5;
 
-/// What a track of `len` seconds costs against its album length at `speed`.
-fn track_cost(len: f64, expected: Option<f64>, speed: f64) -> f64 {
+/// What a track of `len` seconds costs against its album length at `speed`. The lengths of a
+/// `live` record (one with applause found) often count the applause and the breaks differently
+/// than the record plays, by many seconds; there a track within the tolerance costs little, so a
+/// pause or applause nearby wins, and only beyond it the cost grows fast.
+fn track_cost(len: f64, expected: Option<f64>, speed: f64, live: bool) -> f64 {
     match expected {
         Some(l) => {
             let want = l / speed;
             let tolerance = (0.03 * want).max(3.0);
-            ((len - want) / tolerance).powi(2)
+            let off = (len - want).abs();
+            if live {
+                0.1 * off / tolerance + ((off - tolerance).max(0.0) / tolerance).powi(2)
+            } else {
+                (off / tolerance).powi(2)
+            }
         }
-        None if len < 20.0 => 50.0,
+        None if len < MIN_TRACK => 50.0,
         None => 0.0,
     }
 }
 
 /// One place per border between two tracks, the cheapest set by dynamic programming.
 fn choose(gaps: &[Gap], inner: &[usize], start: f64, end: f64, lengths: &[Option<f64>], speed: f64) -> Vec<Place> {
+    let live = gaps.iter().any(|g| g.kind == GapKind::Applause);
+    let track_cost = |len, expected, speed| track_cost(len, expected, speed, live);
     let borders = lengths.len().saturating_sub(1);
     if borders == 0 {
         return Vec::new();
     }
-    let mut places: Vec<Place> = inner.iter().map(|&i| Place { start: gaps[i].start, end: gaps[i].end, gap: Some(i), cost: -gaps[i].strength() }).collect();
+    let mut places: Vec<Place> = inner
+        .iter()
+        .map(|&i| {
+            let g = &gaps[i];
+            // applause stays with the track before: the border is where it ends
+            let start = if g.kind == GapKind::Applause { g.end } else { g.start };
+            Place { start, end: g.end, gap: Some(i), cost: -g.strength() }
+        })
+        .collect();
     // where each border lies by the lengths alone, while all lengths before it are known
     let mut at = start;
     for l in &lengths[..borders] {
@@ -170,12 +197,13 @@ fn track_lengths(borders: &[Place], start: f64, end: f64) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::vinyl::fixtures::{self, side, track, Aging, Track, CLEAN};
-    use crate::vinyl::gaps::{block_levels, find_gaps};
+    use crate::vinyl::fixtures::{self, live, side, track, Aging, Track, CLEAN};
+    use crate::vinyl::gaps::{block_levels, find_gaps, Gap, GapKind};
+    use crate::vinyl::noise::block_noise;
 
     fn plan_of(tracks: &[Track], gap: f64, aging: Aging, lengths: &[Option<f64>]) -> (Plan, fixtures::Side) {
         let s = side(tracks, gap, aging);
-        let g = find_gaps(&block_levels(&s.samples, 2, fixtures::RATE));
+        let g = find_gaps(&block_levels(&s.samples, 2, fixtures::RATE), &block_noise(&s.samples, 2, fixtures::RATE));
         (align(&g, s.secs, lengths), s)
     }
 
@@ -240,7 +268,7 @@ mod tests {
         // two tracks run into each other: no pause between the second and the third
         let tracks = [track(200.0), track(180.0), track(160.0)];
         let s = side(&tracks, 2.0, CLEAN);
-        let mut g = find_gaps(&block_levels(&s.samples, 2, fixtures::RATE));
+        let mut g = find_gaps(&block_levels(&s.samples, 2, fixtures::RATE), &[]);
         let border = s.cuts[1];
         g.retain(|g| (g.middle() - border).abs() > 5.0);
         let p = align(&g, s.secs, &lengths(&tracks));
@@ -258,5 +286,63 @@ mod tests {
         near(&p, &s.cuts);
         assert!(p.off_by.iter().all(Option::is_none));
         assert_eq!(p.off_by.len(), 5);
+    }
+
+    #[test]
+    fn applause_between_tracks_takes_the_cut_at_its_end() {
+        let tracks = [live(95.0, 6.0), track(120.0), track(80.0)];
+        let (p, s) = plan_of(&tracks, 0.0, CLEAN, &[Some(101.0), Some(120.0), Some(80.0)]);
+        assert_eq!(p.cuts.len(), 2, "{:?}", p.cuts);
+        assert!((p.cuts[0].at - s.starts[1]).abs() < 0.3, "cut at {:.2}, music at {:.2}", p.cuts[0].at, s.starts[1]);
+        assert!(p.off_by[0].is_some_and(|d| d.abs() < 1.0), "the applause counts to the first track: {:?}", p.off_by);
+    }
+
+    #[test]
+    fn applause_inside_a_track_does_not_take_the_cut() {
+        let mut tracks = FIVE;
+        tracks[1].applause_at = Some((60.0, 67.0)); // cheering in the middle of a song
+        let (p, s) = plan_of(&tracks, 2.0, CLEAN, &lengths(&tracks));
+        near(&p, &s.cuts);
+    }
+
+    #[test]
+    fn without_an_album_applause_is_cut_at_its_end() {
+        let tracks = [live(95.0, 6.0), track(120.0)];
+        let (p, s) = plan_of(&tracks, 0.0, CLEAN, &[]);
+        assert_eq!(p.cuts.len(), 1, "{:?}", p.cuts);
+        assert!((p.cuts[0].at - s.starts[1]).abs() < 0.3, "cut at {:.2}, music at {:.2}", p.cuts[0].at, s.starts[1]);
+    }
+
+    #[test]
+    fn album_lengths_a_few_seconds_off_still_cut_after_the_applause() {
+        // the album counts a few seconds differently than the record plays, as live records do
+        let tracks = [live(95.0, 6.0), live(120.0, 6.0), track(80.0)];
+        let (p, s) = plan_of(&tracks, 0.0, CLEAN, &[Some(101.0 + 3.5), Some(126.0 - 3.5), Some(80.0)]);
+        assert_eq!(p.cuts.len(), 2, "{:?}", p.cuts);
+        for (c, t) in p.cuts.iter().zip(&s.starts[1..]) {
+            assert!((c.at - t).abs() < 0.3, "cut at {:.2}, music at {t:.2} (all: {:?})", c.at, p.cuts);
+        }
+    }
+
+    #[test]
+    fn a_quiet_spot_near_a_border_without_a_pause_does_not_take_the_cut() {
+        // tracks run into each other; a breakdown 10 s before the end of the third
+        let mut tracks = FIVE;
+        tracks[2].quiet_at = Some(308.0);
+        let (p, s) = plan_of(&tracks, 0.0, CLEAN, &lengths(&tracks));
+        near(&p, &s.cuts);
+    }
+
+    fn applause_gap(start: f64, end: f64) -> Gap {
+        Gap { start, end, depth_db: 1.0, kind: GapKind::Applause }
+    }
+
+    #[test]
+    fn applause_at_the_edges_of_a_side_is_no_cut() {
+        // the side starts in the applause before the first track and stops in the applause after the last
+        let gaps = [applause_gap(0.5, 6.0), applause_gap(100.0, 106.0), applause_gap(196.0, 200.1)];
+        let p = align(&gaps, 200.0, &[]);
+        let at: Vec<f64> = p.cuts.iter().map(|c| c.at).collect();
+        assert_eq!(at, vec![106.0]);
     }
 }

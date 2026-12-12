@@ -4,9 +4,22 @@
 //! not split a pause. The threshold follows the side itself: it lies between the quietest part
 //! (the noise floor, hiss included) and the typical level of the music, so a tape with loud
 //! hiss gets a higher threshold than a clean record.
+//!
+//! On a live record applause often fills the space between two tracks, nearly as loud as the
+//! music. It is found by how noise-like it sounds ([`super::noise`]) against the rest of the
+//! side, and a cut there goes where the next music begins: the applause stays with its track.
 
 /// Length of one level block in seconds.
 pub const BLOCK: f64 = 0.1;
+
+/// What lies between two tracks.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum GapKind {
+    /// The level drops: the pause of a studio record.
+    Pause,
+    /// Applause as loud as the music, until the next track begins.
+    Applause,
+}
 
 /// A pause between `start` and `end` (seconds into the side).
 #[derive(Debug, Clone, PartialEq)]
@@ -15,9 +28,18 @@ pub struct Gap {
     pub end: f64,
     /// How far the pause lies below the typical level of the music, in dB.
     pub depth_db: f64,
+    pub kind: GapKind,
 }
 
 impl Gap {
+    /// Where a cut in it goes: the middle of a pause, the end of applause.
+    pub fn cut_at(&self) -> f64 {
+        match self.kind {
+            GapKind::Pause => self.middle(),
+            GapKind::Applause => self.end,
+        }
+    }
+
     pub fn middle(&self) -> f64 {
         (self.start + self.end) / 2.0
     }
@@ -28,6 +50,9 @@ impl Gap {
 
     /// How sure a pause it is: deep and long counts more; past 3 s length adds nothing.
     pub fn strength(&self) -> f64 {
+        if self.kind == GapKind::Applause {
+            return APPLAUSE_STRENGTH;
+        }
         self.depth_db.max(0.0) / 40.0 * (self.secs().min(3.0) / 3.0)
     }
 }
@@ -75,8 +100,47 @@ const SPAN_DB: f64 = 20.0;
 /// A pause lies at least this far under the typical level of the music.
 const PAUSE_UNDER_DB: f64 = 12.0;
 
-/// The pauses in `levels` (from [`block_levels`]), in order.
-pub fn find_gaps(levels: &[f32]) -> Vec<Gap> {
+/// Two pauses closer than this are one: a burst of noise in a silence (a thump, a cough of the
+/// audience) does not split it into pieces too short to count as a clear pause.
+const PAUSE_BRIDGE: f64 = 0.5;
+
+/// Applause is at least this many times as noise-like as the typical music of its side. Measured
+/// on real sides: applause on a folk record came out 6 to 15 times its music; distorted guitars
+/// and cymbals of studio metal records stay within 2 times their own, though as noisy as that
+/// applause in absolute terms.
+const APPLAUSE_RATIO: f64 = 4.0;
+
+/// … and at least this noise-like in itself: crackle and hiss make the clean tones of a quiet
+/// record many times noisier than its music, yet stay far below applause (0.10 to 0.23 measured,
+/// folk music around 0.02).
+const APPLAUSE_MIN_NOISE: f64 = 0.08;
+
+/// Shortest applause that counts, in seconds: a single cheer inside a song is shorter.
+const MIN_APPLAUSE: f64 = 1.5;
+
+/// Applause followed this closely by a pause, or this close to the lead-in groove, belongs to that
+/// pause: a cut goes in the pause as before. A pause before applause stays apart, the next track
+/// begins only where the applause ends.
+const APPLAUSE_NEXT_TO_PAUSE: f64 = 0.5;
+
+/// Applause often fades into a pause before the next track: a pause this many seconds after the
+/// applause, with no music in between, takes the cut.
+const APPLAUSE_FADE: f64 = 15.0;
+
+/// A second is music, not fading applause, while it is at most this many times as noise-like as
+/// the typical music of the side.
+const TONAL_RATIO: f64 = 2.0;
+
+/// How sure a cut candidate applause is: less than a clear pause (a pause 20 dB down and 3 s
+/// long scores 0.5), so a real pause nearby wins, but enough to beat a cut by the lengths alone.
+const APPLAUSE_STRENGTH: f64 = 0.3;
+
+/// Blocks the noise measure is averaged over to find applause: one second.
+const APPLAUSE_SMOOTH: usize = 10;
+
+/// The pauses in `levels` (from [`block_levels`]) and the applause found with `noise` (from
+/// [`super::noise::block_noise`], empty for none), in order.
+pub fn find_gaps(levels: &[f32], noise: &[f32]) -> Vec<Gap> {
     if levels.len() < 3 {
         return Vec::new();
     }
@@ -97,7 +161,7 @@ pub fn find_gaps(levels: &[f32]) -> Vec<Gap> {
     let threshold = (floor + (0.35 * (music - floor)).max(6.0)).min(music - PAUSE_UNDER_DB);
     let min_blocks = (MIN_GAP / BLOCK).round() as usize;
 
-    let mut gaps = Vec::new();
+    let mut gaps: Vec<Gap> = Vec::new();
     let mut i = 0;
     while i < db.len() {
         if db[i] >= threshold {
@@ -110,10 +174,90 @@ pub fn find_gaps(levels: &[f32]) -> Vec<Gap> {
         }
         if i - start >= min_blocks {
             let mean = db[start..i].iter().sum::<f64>() / (i - start) as f64;
-            gaps.push(Gap { start: start as f64 * BLOCK, end: i as f64 * BLOCK, depth_db: music - mean });
+            let gap = Gap { start: start as f64 * BLOCK, end: i as f64 * BLOCK, depth_db: music - mean, kind: GapKind::Pause };
+            match gaps.last_mut() {
+                Some(last) if gap.start - last.end < PAUSE_BRIDGE => {
+                    let (a, b) = (last.secs(), gap.secs());
+                    last.depth_db = (last.depth_db * a + gap.depth_db * b) / (a + b);
+                    last.end = gap.end;
+                }
+                _ => gaps.push(gap),
+            }
         }
     }
+    let applause = find_applause(&db, music, &noise[..noise.len().min(db.len())], &gaps);
+    gaps.extend(applause);
+    gaps.sort_by(|a, b| a.start.total_cmp(&b.start));
     gaps
+}
+
+/// Stretches far more noise-like than the music of the side, at the level of music, that do not
+/// lie next to a pause. `db` is the level per block, `music` its typical value.
+fn find_applause(db: &[f64], music: f64, noise: &[f32], pauses: &[Gap]) -> Vec<Gap> {
+    let n = noise.len();
+    let loud: Vec<bool> = db[..n].iter().map(|d| *d > music - SPAN_DB).collect();
+    let of_music: Vec<f64> = (0..n).filter(|&i| loud[i]).map(|i| noise[i] as f64).collect();
+    if of_music.len() < APPLAUSE_SMOOTH {
+        return Vec::new();
+    }
+    let typical = percentile(&of_music, 0.5);
+    let limit = (APPLAUSE_RATIO * typical).max(APPLAUSE_MIN_NOISE);
+    let half = APPLAUSE_SMOOTH / 2;
+    let smooth: Vec<f64> = (0..n)
+        .map(|i| {
+            let w = &noise[i.saturating_sub(half)..(i + half).min(n)];
+            w.iter().map(|&v| v as f64).sum::<f64>() / w.len() as f64
+        })
+        .collect();
+    let noisy = |i: usize| loud[i] && noise[i] as f64 > limit;
+    let min_blocks = (MIN_APPLAUSE / BLOCK).round() as usize;
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < n {
+        if !(loud[i] && smooth[i] > limit) {
+            i += 1;
+            continue;
+        }
+        let run = i;
+        while i < n && loud[i] && smooth[i] > limit {
+            i += 1;
+        }
+        // the average blurs the edges by half a second: the first and last noisy block near them
+        let first = (run.saturating_sub(half)..i).find(|&k| noisy(k)).unwrap_or(run);
+        let last = (run..(i + half).min(n)).rev().find(|&k| noisy(k)).map_or(i, |k| k + 1);
+        if last - first < min_blocks {
+            continue;
+        }
+        let (mut start, end) = (first as f64 * BLOCK, last as f64 * BLOCK);
+        let near = APPLAUSE_NEXT_TO_PAUSE;
+        let middle = (start + end) / 2.0;
+        // a pause after the applause takes the cut, so does the lead-in groove right before it
+        // soft music counts too (an intro), silence does not: its flatness is 0, and it is a pause
+        let in_pause = |k: usize| pauses.iter().any(|p| (p.start..p.end).contains(&(k as f64 * BLOCK)));
+        let tonal = |k: usize| noise[k] > 0.0 && smooth[k] <= TONAL_RATIO * typical && !in_pause(k);
+        // music between applause and pause: a second of tonal blocks in a row
+        let music_until = |to: usize| (last..to.min(n)).collect::<Vec<_>>().split(|&k| !tonal(k)).any(|r| r.len() >= APPLAUSE_SMOOTH);
+        let after = |p: &Gap| p.middle() >= middle && p.start - end <= APPLAUSE_FADE.max(near) && !music_until((p.start / BLOCK) as usize);
+        let lead_in = |p: &Gap| p.middle() < middle && p.start < BLOCK && start - p.end <= near;
+        if pauses.iter().any(|p| after(p) || lead_in(p)) {
+            continue;
+        }
+        // a pause before it ends where the applause begins
+        if let Some(p) = pauses.iter().rfind(|p| p.middle() < middle && p.end > start) {
+            start = p.end;
+        }
+        if end - start < MIN_APPLAUSE {
+            continue;
+        }
+        if let Some(last) = out.last_mut().filter(|g: &&mut Gap| start <= g.end) {
+            last.end = last.end.max(end);
+            continue;
+        }
+        let from = ((start / BLOCK).round() as usize).max(first);
+        let mean = db[from..last].iter().sum::<f64>() / (last - from).max(1) as f64;
+        out.push(Gap { start, end, depth_db: music - mean, kind: GapKind::Applause });
+    }
+    out
 }
 
 /// Each value replaced by the median of itself and its neighbours: a click lasting one block goes.
@@ -137,10 +281,15 @@ fn percentile(v: &[f64], p: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::vinyl::fixtures::{self, side, track, Aging, Track, CLEAN};
+    use crate::vinyl::fixtures::{self, live, side, track, Aging, Track, CLEAN};
+    use crate::vinyl::noise::block_noise;
 
     fn gaps_of(s: &fixtures::Side) -> Vec<Gap> {
-        find_gaps(&block_levels(&s.samples, 2, fixtures::RATE))
+        find_gaps(&block_levels(&s.samples, 2, fixtures::RATE), &block_noise(&s.samples, 2, fixtures::RATE))
+    }
+
+    fn applause(gaps: &[Gap]) -> Vec<&Gap> {
+        gaps.iter().filter(|g| g.kind == GapKind::Applause).collect()
     }
 
     /// The pauses between the tracks, without lead-in and run-out.
@@ -207,7 +356,7 @@ mod tests {
         };
         let mut samples: Vec<f32> = (0..(lead * fixtures::RATE as f64) as usize * 2).map(|_| noise()).collect();
         samples.extend_from_slice(&s.samples);
-        fixtures::Side { samples, cuts: s.cuts.iter().map(|c| c + lead).collect(), secs: s.secs + lead }
+        fixtures::Side { samples, cuts: s.cuts.iter().map(|c| c + lead).collect(), starts: s.starts.iter().map(|c| c + lead).collect(), secs: s.secs + lead }
     }
 
     /// Before the needle drops the input carries no record: exact zeros or the noise of the
@@ -238,12 +387,112 @@ mod tests {
 
     #[test]
     fn a_quiet_spot_in_a_track_is_a_candidate_but_a_weaker_one() {
-        let tracks = [track(95.0), Track { secs: 120.0, quiet_at: Some(50.0) }, track(80.0)];
+        let tracks = [track(95.0), Track { quiet_at: Some(50.0), ..track(120.0) }, track(80.0)];
         let s = side(&tracks, 3.0, CLEAN);
         let g = gaps_of(&s);
         let inner: Vec<&Gap> = g.iter().filter(|g| g.start > 0.05 && g.end < s.secs - 0.05).collect();
         assert_eq!(inner.len(), 3, "{inner:?}");
         let quiet = inner.iter().min_by(|a, b| a.secs().total_cmp(&b.secs())).unwrap();
         assert!(inner.iter().filter(|g| !std::ptr::eq(**g, *quiet)).all(|g| g.strength() > quiet.strength()));
+    }
+
+    #[test]
+    fn applause_between_tracks_ends_where_music_starts() {
+        let s = side(&[track(60.0), live(95.0, 6.0), track(120.0)], 0.0, CLEAN);
+        let g = gaps_of(&s);
+        let a = applause(&g);
+        assert_eq!(a.len(), 1, "{g:?}");
+        assert!((a[0].cut_at() - s.starts[2]).abs() < 0.3, "cut at {:.2}, music at {:.2}", a[0].cut_at(), s.starts[2]);
+        assert!((a[0].start - (s.starts[2] - 6.0)).abs() < 0.5, "applause from {:.2}", a[0].start);
+    }
+
+    #[test]
+    fn applause_then_silence_is_one_pause() {
+        let s = side(&[live(95.0, 6.0), track(120.0)], 2.0, CLEAN);
+        let g = gaps_of(&s);
+        assert!(applause(&g).is_empty(), "{g:?}");
+        near(&inner(&g, &s), &s.cuts);
+    }
+
+    #[test]
+    fn noisy_music_has_no_applause() {
+        let s = side(&FIVE, 2.0, Aging { noisy_music: true, crackle_per_s: 3.0, seed: 8, ..CLEAN });
+        let g = gaps_of(&s);
+        assert!(applause(&g).is_empty(), "{g:?}");
+        near(&inner(&g, &s), &s.cuts);
+    }
+
+    #[test]
+    fn without_the_noise_measure_only_pauses_are_found() {
+        let s = side(&[live(95.0, 6.0), track(120.0)], 0.0, CLEAN);
+        assert!(applause(&find_gaps(&block_levels(&s.samples, 2, fixtures::RATE), &[])).is_empty());
+    }
+
+    #[test]
+    fn a_burst_of_noise_does_not_split_a_pause() {
+        // music, 4 s of silence with 0.3 s of noise in its middle, music
+        let mut levels = vec![0.3f32; 100];
+        levels.extend(vec![0.0005; 15]);
+        levels.extend(vec![0.05; 3]);
+        levels.extend(vec![0.0005; 22]);
+        levels.extend(vec![0.3; 100]);
+        let g = find_gaps(&levels, &[]);
+        assert_eq!(g.len(), 1, "{g:?}");
+        assert!((g[0].start - 10.0).abs() < 0.2 && (g[0].end - 14.0).abs() < 0.2, "{g:?}");
+    }
+
+    #[test]
+    fn a_pause_before_applause_leaves_the_applause_its_end() {
+        let s = side(&[track(60.0), live(95.0, 6.0), track(120.0)], 0.0, CLEAN);
+        let mut levels = block_levels(&s.samples, 2, fixtures::RATE);
+        let noise = block_noise(&s.samples, 2, fixtures::RATE);
+        // a second of silence where the applause of the second track begins
+        let from = ((s.starts[2] - 6.0) / BLOCK) as usize;
+        for l in &mut levels[from - 10..from] {
+            *l = 0.0005;
+        }
+        let g = find_gaps(&levels, &noise);
+        let a = applause(&g);
+        assert_eq!(a.len(), 1, "{g:?}");
+        assert!((a[0].cut_at() - s.starts[2]).abs() < 0.3, "cut at {:.2}, music at {:.2}", a[0].cut_at(), s.starts[2]);
+    }
+
+    /// A side with applause before its third track; after the applause, `fade` seconds of
+    /// fading applause (noise-like, not tonal) or of music `under_db` under its usual level, then
+    /// 3 s of silence.
+    fn applause_then_silence_after(fade: f64, music: bool, under_db: f32) -> Vec<Gap> {
+        let s = side(&[track(60.0), live(95.0, 6.0), track(120.0)], 0.0, CLEAN);
+        let mut levels = block_levels(&s.samples, 2, fixtures::RATE);
+        let mut noise = block_noise(&s.samples, 2, fixtures::RATE);
+        let end = (s.starts[2] / BLOCK) as usize;
+        let quiet = end + (fade / BLOCK) as usize;
+        if !music {
+            noise[end..quiet].fill(0.06);
+        }
+        for l in &mut levels[end..quiet] {
+            *l *= 10f32.powf(-under_db / 20.0);
+        }
+        for l in &mut levels[quiet..quiet + 30] {
+            *l = 0.0005;
+        }
+        find_gaps(&levels, &noise)
+    }
+
+    #[test]
+    fn applause_fading_into_a_pause_leaves_the_cut_to_the_pause() {
+        let g = applause_then_silence_after(5.0, false, 0.0);
+        assert!(applause(&g).is_empty(), "{g:?}");
+    }
+
+    #[test]
+    fn applause_before_a_song_with_a_quiet_spot_keeps_its_end() {
+        let g = applause_then_silence_after(5.0, true, 0.0);
+        assert_eq!(applause(&g).len(), 1, "{g:?}");
+    }
+
+    #[test]
+    fn applause_before_a_soft_intro_with_a_quiet_spot_keeps_its_end() {
+        let g = applause_then_silence_after(5.0, true, 23.0);
+        assert_eq!(applause(&g).len(), 1, "{g:?}");
     }
 }

@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import type { VinylGap } from "../../ipc/vinyl";
+import { cutPoint } from "./cuts";
 
 /** Width of one bar and the space after it, in CSS pixels. */
 const BAR = 3;
@@ -130,7 +131,7 @@ export function Waveform({
         for (const [at, dash] of [
           [g.start, [3, 3]],
           [g.end, [3, 3]],
-          [(g.start + g.end) / 2, [6, 4]],
+          [cutPoint(g), [6, 4]],
         ] as const) {
           const x = Math.round(xOf(at, from, to) * w) + 0.5;
           ctx.setLineDash([...dash]);

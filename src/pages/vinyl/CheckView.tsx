@@ -7,15 +7,16 @@ import {
   Play,
   RefreshCw,
   Scissors,
+  Square,
   TriangleAlert,
   X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fmtLen } from "../../format";
-import type { Album, VinylReview } from "../../ipc/vinyl";
+import type { Album, VinylGap, VinylReview } from "../../ipc/vinyl";
 import { FooterBar } from "../../shell/FooterBar";
 import {
   type CheckState,
@@ -28,6 +29,7 @@ import {
 import {
   bestPause,
   checkCut,
+  cutPoint,
   fitsIn,
   fittingCount,
   gapAt,
@@ -39,7 +41,7 @@ import {
 import { ResetCuts } from "./ResetCuts";
 import { SpotChip, SpotList } from "./SpotList";
 import { addCut, hasLengths, spotAt, spotNear, spots, toggleSpot } from "./spots";
-import { acceptCuts, backToRecording, listen } from "./vinylFlow";
+import { acceptCuts, backToRecording, listen, listenedAt, stopListening } from "./vinylFlow";
 import { Waveform, xOf } from "./Waveform";
 
 type T = (key: string, values?: Record<string, string>) => string;
@@ -80,6 +82,11 @@ export function trackName(album: Album | null, side: SideName, k: number): strin
   return album?.sides.find((s) => s.name === side)?.tracks[k]?.position ?? String(k + 1);
 }
 
+/** The title of track `k` of a side, empty without an album. */
+function trackTitle(album: Album | null, side: SideName, k: number): string {
+  return album?.sides.find((s) => s.name === side)?.tracks[k]?.title ?? "";
+}
+
 /** "A3 → A4" for cut `i`. */
 function cutName(album: Album | null, side: SideName, i: number): string {
   return `${trackName(album, side, i)} → ${trackName(album, side, i + 1)}`;
@@ -117,12 +124,52 @@ function useCheck(): { side: SideName; check: CheckState | null; album: Album | 
   return { side, check, album };
 }
 
+/** The line that runs through the magnifier while the side is heard, the part heard behind it. */
+function Playhead({ from, to }: { from: number; to: number }) {
+  const heard = useVinyl((s) => s.listening);
+  const line = useRef<HTMLSpanElement>(null);
+  const past = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!heard) return;
+    // with reduced motion the line steps twice a second instead of gliding
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    let frame = 0;
+    const draw = () => {
+      const at = listenedAt();
+      if (at !== null && line.current && past.current) {
+        const x = xOf(at, from, to) * 100;
+        const x0 = xOf(heard.from, from, to) * 100;
+        line.current.style.left = `${x}%`;
+        past.current.style.left = `${x0}%`;
+        past.current.style.width = `${Math.max(0, x - x0)}%`;
+      }
+      if (!calm) frame = requestAnimationFrame(draw);
+    };
+    draw();
+    const timer = calm ? window.setInterval(draw, 500) : 0;
+    return () => {
+      cancelAnimationFrame(frame);
+      clearInterval(timer);
+    };
+  }, [heard, from, to]);
+  if (!heard) return null;
+  return (
+    <>
+      <span ref={past} className="vinyl-heard" aria-hidden="true" />
+      <span ref={line} className="vinyl-playhead" aria-hidden="true" />
+    </>
+  );
+}
+
 /** The cuts of the side: overview, magnifier with the mark, buttons. */
 export function CheckView() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const { side, check, album } = useCheck();
   const recorded = useVinyl((s) => sideState(s, s.side).recorded !== null);
+  const listening = useVinyl((s) => s.listening !== null);
+  // leaving the check ends what is heard
+  useEffect(() => stopListening, []);
   const [span, setSpan] = useState(START_SPAN);
   const [center, setCenter] = useState<number | null>(null);
   const [dragging, setDragging] = useState<"zoom" | "overview" | null>(null);
@@ -242,10 +289,11 @@ export function CheckView() {
   const oe = Math.min(300, tickEvery(review.secs));
   for (let s = 0; s <= review.secs; s += oe) overviewTicks.push(s);
 
-  const label = (g: { start: number; end: number }) => {
+  const label = (g: VinylGap) => {
     const secs = tenths(g.end - g.start, lang);
-    const base =
-      g.end - g.start >= QUIET_S
+    const base = g.applause
+      ? t("Applause {0} s", { 0: secs })
+      : g.end - g.start >= QUIET_S
         ? t("Pause {0} s", { 0: secs })
         : t("quiet spot {0} s", { 0: secs });
     return byLength && g !== here && fitsIn(review, cuts, index, g)
@@ -411,6 +459,7 @@ export function CheckView() {
           }}
           onDouble={byLength ? undefined : (s, e) => add(s, e.altKey)}
         >
+          <Playhead from={from} to={to} />
           {shown
             // a pause with another cut in it shows that cut's number instead
             .filter((g) => g !== here && !cuts.some((x) => x >= g.start && x <= g.end))
@@ -418,7 +467,7 @@ export function CheckView() {
               <span
                 key={g.start}
                 className={`vinyl-gap-label${byLength && fitsIn(review, cuts, index, g) ? " fits" : ""}`}
-                style={{ left: `${xOf((g.start + g.end) / 2, from, to) * 100}%` }}
+                style={{ left: `${xOf(cutPoint(g), from, to) * 100}%` }}
               >
                 {label(g)}
               </span>
@@ -441,7 +490,12 @@ export function CheckView() {
             style={{ left: `${xOf(at, from, to) * 100}%` }}
           >
             <span className="vinyl-mark-n">{cutIndex < 0 ? "+" : cutIndex + 1}</span>
-            {here && <span className="vinyl-mark-label">{label(here)}</span>}
+            {here && (
+              // applause lies before its cut, so its name stands on that side
+              <span className={`vinyl-mark-label${here.applause ? " before" : ""}`}>
+                {label(here)}
+              </span>
+            )}
           </span>
         </Waveform>
         <div className="vinyl-axis" aria-hidden="true">
@@ -478,8 +532,8 @@ export function CheckView() {
           {t("{0} s", { 0: signed(NUDGE, lang) })}
         </button>
         <button type="button" className="btn" onClick={() => void listen(at)}>
-          <Play size={16} />
-          {t("Listen")}
+          {listening ? <Square size={16} /> : <Play size={16} />}
+          {listening ? t("Stop") : t("Listen")}
         </button>
         <button
           type="button"
@@ -553,7 +607,9 @@ export function CutList() {
             c.off !== null
               ? t("Length {0} s", { 0: signed(c.off, lang) })
               : c.gap
-                ? t("Pause {0} s", { 0: tenths(c.gap.end - c.gap.start, lang) })
+                ? t(c.gap.applause ? "Applause {0} s" : "Pause {0} s", {
+                    0: tenths(c.gap.end - c.gap.start, lang),
+                  })
                 : t("no pause here");
           return (
             // biome-ignore lint/suspicious/noArrayIndexKey: a cut is known by its number
@@ -566,7 +622,12 @@ export function CutList() {
               >
                 <span className="vinyl-cut-n">{i + 1}</span>
                 <span className="vinyl-cut-text">
-                  <b>{cutName(album, side, i)}</b>
+                  <b
+                    title={`${trackName(album, side, i + 1)} ${trackTitle(album, side, i + 1)}`.trim()}
+                  >
+                    <span className="vinyl-cut-pos">{trackName(album, side, i + 1)}</span>{" "}
+                    {trackTitle(album, side, i + 1)}
+                  </b>
                   <span className="muted">
                     {atTime(x, lang)} · {facts}
                   </span>
