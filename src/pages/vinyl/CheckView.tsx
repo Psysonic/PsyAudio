@@ -490,7 +490,12 @@ export function CheckView() {
             style={{ left: `${xOf(at, from, to) * 100}%` }}
           >
             <span className="vinyl-mark-n">{cutIndex < 0 ? "+" : cutIndex + 1}</span>
-            {here && <span className="vinyl-mark-label">{label(here)}</span>}
+            {here && (
+              // applause lies before its cut, so its name stands on that side
+              <span className={`vinyl-mark-label${here.applause ? " before" : ""}`}>
+                {label(here)}
+              </span>
+            )}
           </span>
         </Waveform>
         <div className="vinyl-axis" aria-hidden="true">
@@ -617,7 +622,9 @@ export function CutList() {
               >
                 <span className="vinyl-cut-n">{i + 1}</span>
                 <span className="vinyl-cut-text">
-                  <b>
+                  <b
+                    title={`${trackName(album, side, i + 1)} ${trackTitle(album, side, i + 1)}`.trim()}
+                  >
                     <span className="vinyl-cut-pos">{trackName(album, side, i + 1)}</span>{" "}
                     {trackTitle(album, side, i + 1)}
                   </b>

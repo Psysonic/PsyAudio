@@ -464,6 +464,10 @@
 .vinyl-mark-label {
   left: 14px;
 }
+.vinyl-mark-label.before {
+  right: 14px;
+  left: auto;
+}
 .vinyl-gap-label {
   transform: translateX(-50%);
 }

@@ -385,6 +385,8 @@ describe("checking the cuts on the page", () => {
     expect(cards[0]).toHaveAccessibleName(/A2 Two/);
     expect(cards[1]).toHaveAccessibleName(/A3 Three/);
     expect(cards[1]).toHaveAttribute("aria-current", "true");
+    // a title cut short in the narrow column is shown whole on hover
+    expect(within(cards[0]).getByTitle("A2 Two")).toBeInTheDocument();
     fireEvent.click(cards[0]);
     expect(screen.getByRole("heading", { name: "Cut 1 · A1 → A2" })).toBeInTheDocument();
   });
@@ -490,14 +492,14 @@ describe("checking the cuts of a side without an album", () => {
       sides: {
         A: {
           ...useVinyl.getState().sides.A!,
-          check: { ...check, review: { ...review, gaps }, cuts: [103, 186] },
+          check: { ...check, review: { ...review, gaps }, cuts: [103, 186], index: 2 },
         },
       },
     });
-    await act(async () => {
-      render(<VinylPage />);
-    });
+    const { container } = await act(async () => render(<VinylPage />));
     expect(screen.getAllByText("Applause 2.0 s").length).toBeGreaterThan(0);
+    // the applause lies before its cut, and so does its name under the magnifier
+    expect(container.querySelector(".vinyl-mark-label")).toHaveClass("before");
     expect(screen.getAllByText("Pause 2.0 s").length).toBeGreaterThan(0);
   });
 
