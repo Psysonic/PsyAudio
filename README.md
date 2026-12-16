@@ -44,7 +44,7 @@ For Windows, Linux and macOS.
 
 </div>
 
-![PsyAudio: CD ripper, first-start setup, converter and batch converter, in Mocha and Latte](assets/screenshots.webp)
+![PsyAudio: CD ripper, vinyl and cassette, converter and batch converter, in Mocha and Latte](assets/screenshots.webp)
 
 ## Download
 
@@ -138,7 +138,7 @@ Settings are kept in `settings.json` in your user folder:
 
 `node scripts/capture.mjs <page> <file.png> [options]` starts the debug build in sample mode and saves a screenshot through the WebView2 DevTools protocol (Windows only). Options, run in order: `--light`, `--en`, `--file=<path>`, `--click=<css>`, `--eval=<js>`, `--wait=<css>`, `--close` (the window's close button), `--expect-exit`, `--title`.
 
-`assets/screenshots.webp` is made from five such screenshots (1280 × 800, English) with FFmpeg: `xfade` between them, encoded with `libwebp_anim` from `bgra` frames (a `yuv420p` input pales the colours). The setup page and the drive box show this computer's drives; check every picture for paths and device names before it goes into the repository.
+`assets/screenshots.webp` is made from five such screenshots (1280 × 800, English) with Pillow: five blended frames between them, saved as an animated WebP with `kmin=0, kmax=1`, so every frame is a whole picture (otherwise faint traces of the picture before stay behind). The vinyl page and the album with a CUE file are filled with made-up content. The setup page and the folder tiles show this computer's drives and user name; check every picture for paths and device names before it goes into the repository.
 
 </details>
 

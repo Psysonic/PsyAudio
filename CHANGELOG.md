@@ -36,6 +36,7 @@ Every version has its own section. The section of a version becomes the text of 
 ### Changed
 
 - PsyAudio has a new wordmark: in the sidebar, on the welcome step of the setup and in the README.
+- The pictures in the README are new: they show the vinyl and cassette page and an album split by its CUE file.
 - The README describes the vinyl and cassette page, the Discogs results window and choosing a cover on COV.
 - The suite motto “Unleash Your Music” stands under the wordmark on the welcome step of the setup and above the version in Settings › Updates. It stays in English in every language.
 
