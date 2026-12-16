@@ -2,6 +2,7 @@ import { i18n } from "../../i18n";
 import type { Codec } from "../../ipc/bindings/Codec";
 import { readFileInfo } from "../../ipc/files";
 import { checkExisting, clearRunTitle, type Items, startConversion } from "../../ipc/run";
+import { fileKey } from "../../store/cueTracks";
 import { useFiles } from "../../store/files";
 import { applyEvent, failedItems, newRun, type RunEvent, useRun } from "../../store/run";
 import { useSettings } from "../../store/settings";
@@ -30,7 +31,8 @@ function enqueue(e: RunEvent) {
 
 /** After a run, tags and lengths may have changed (tag tools, ReplayGain): read them again. */
 function refreshInfo() {
-  const files = useFiles.getState().files;
+  // tracks from a CUE file have their tags from there, and a run does not change them
+  const files = useFiles.getState().files.filter((f) => !f.cue);
   if (files.length === 0) return;
   void readFileInfo(
     files.map((f) => [f.id, f.path]),
@@ -51,13 +53,12 @@ export async function launch(
     useUi.getState().notify(i18n.t("A conversion is already running – wait for it or cancel it"));
     return;
   }
-  const files = useFiles.getState().files;
-  const audioSecs = items.reduce(
-    (sum, [p]) => sum + (files.find((f) => f.path === p)?.info?.seconds ?? 0),
-    0,
-  );
+  const seconds = new Map(useFiles.getState().files.map((f) => [fileKey(f), f.info?.seconds ?? 0]));
+  const audioSecs = items.reduce((sum, i) => sum + (seconds.get(fileKey(i)) ?? 0), 0);
   // the run view (on the converter page) shows at once; title and threads follow from Rust
-  useRun.setState({ run: newRun({ title: "", target: "", threads: 1 }, items, audioSecs) });
+  useRun.setState({
+    run: newRun({ title: "", target: "", threads: 1, split: false }, items, audioSecs),
+  });
   useUi.getState().setPage("convert");
   try {
     const info = await startConversion(settings, items, codec, keepStructure, overwrite, enqueue);
@@ -98,17 +99,18 @@ export async function retryFailed(t: (key: string) => string) {
   if (!run) return;
   const failed = failedItems(run);
   closeRun();
-  const keep = new Set(failed.map(([p]) => p));
+  const keep = new Set(failed.map(fileKey));
   const files = useFiles.getState();
-  useFiles.setState({ files: files.files.filter((f) => keep.has(f.path)), selected: new Set() });
+  useFiles.setState({
+    files: files.files.filter((f) => keep.has(fileKey(f))),
+    selected: new Set(),
+  });
   // files that left the list meanwhile come back, with their batch folder
-  const present = new Set(useFiles.getState().files.map((f) => f.path));
-  const missing = failed.filter(([p]) => !present.has(p));
-  for (const root of new Set(missing.map(([, r]) => r))) {
-    await addFiles(
-      missing.filter(([, r]) => r === root).map(([p]) => p),
-      root,
-    );
+  const present = new Set(useFiles.getState().files.map(fileKey));
+  const missing = failed.filter((i) => !present.has(fileKey(i)));
+  for (const root of new Set(missing.map((i) => i.root))) {
+    const paths = missing.filter((i) => i.root === root).map((i) => i.cue?.sheet ?? i.path);
+    await addFiles([...new Set(paths)], root);
   }
   useUi
     .getState()

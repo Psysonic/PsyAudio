@@ -63,6 +63,20 @@
   color: var(--text-muted);
   white-space: nowrap;
 }
+/* tracks or one file, small enough for the row */
+.files-group .field {
+  flex: none;
+  margin: 0;
+}
+.files-group .seg {
+  flex-wrap: nowrap;
+  padding: 2px;
+}
+.files-group .seg label {
+  padding: 3px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
 .r {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -93,6 +107,35 @@
 }
 .menu button:hover {
   background: var(--bg-hover);
+}
+
+/* "Open" in the header */
+.open-wrap {
+  position: relative;
+}
+.open-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 230px;
+}
+.open-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.open-menu svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.open-menu small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.cue-field {
+  display: grid;
+  gap: 8px;
 }
 
 /* empty list */
@@ -129,6 +172,13 @@
 }
 .drop p {
   margin: 0 0 10px;
+}
+
+.drop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
 }
 
 /* run view and summary */

@@ -1,4 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import type { Codec } from "./bindings/Codec";
 import type { Info } from "./bindings/Info";
 
 export interface FileEntry {
@@ -6,6 +7,22 @@ export interface FileEntry {
   path: string;
   root: string | null;
   size: number;
+  /** The tracks a CUE file finds in this file. */
+  album: AlbumEntry | null;
+}
+
+/** An album kept as one file. */
+export interface AlbumEntry {
+  sheet: string;
+  keep: Codec | null;
+  lossy: boolean;
+  tracks: (FileInfo & { path: string; size: number })[];
+}
+
+export interface AddedFiles {
+  files: FileEntry[];
+  /** What was wrong with a CUE file, ready to show. */
+  problems: string[];
 }
 
 export interface FileInfo {
@@ -15,9 +32,9 @@ export interface FileInfo {
   cover: boolean;
 }
 
-/** Files and folders → audio files (folders walked as in the egui version). */
-export function addPaths(paths: string[], root: string | null = null): Promise<FileEntry[]> {
-  return invoke<FileEntry[]>("add_paths", { paths, root });
+/** Files, folders and CUE files → audio files, albums with their tracks. */
+export function addPaths(paths: string[], root: string | null = null): Promise<AddedFiles> {
+  return invoke<AddedFiles>("add_paths", { paths, root });
 }
 
 /** Reads tags and length in the background; each file reports on its own. */

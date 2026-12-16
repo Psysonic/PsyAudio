@@ -88,6 +88,7 @@ PsyAudio records a record or a tape side by side and saves it as the tracks of t
 
 - **Formats:** MP3, FLAC, AAC, ALAC, M4B, Opus, Vorbis, WavPack, WMA, Speex, WAV, AIFF, Monkey's Audio, Musepack and DSD.
 - **36 effects**, ReplayGain and EBU R128 loudness. Tags and covers are carried over, and file and folder names can be built from tags.
+- **Albums in one file:** an audio file with a CUE file is split into its tracks, MP3 and lossless formats without loss.
 - **Batch converter:** converts a whole folder tree and keeps its structure.
 - **From the file manager:** "Convert with PsyAudio" in the right-click menu, on every system (see below).
 - **Looks:** Catppuccin Mocha (dark) and Latte (light).
@@ -179,6 +180,7 @@ Core (`crates/core/src/`):
 |---|---|
 | `settings.rs` | `Settings`, `RipSettings`, `UiState` (serde, `#[serde(default)]`), profiles, load, salvage and save, reset |
 | `convert.rs` | Conversion pipeline: `Plan`, `Job`, thread pool, `run_job` (decode → effects → encode → tags), album ReplayGain, playlists |
+| `cue/` | Albums kept as one file: reading the CUE file (`parse.rs`), matching it with its audio file (`album.rs`), cutting MP3 without re-encoding (`mp3.rs`) |
 | `audio.rs` | `Audio` (interleaved f32), decoding with symphonia or FFmpeg, ffprobe, finding external programs, size and time formatting |
 | `encode.rs` | `Codec`, `EncSettings`, FFmpeg arguments per format, external encoders, lossless verification, size estimate |
 | `ffmpeg.rs` | Which FFmpeg does which job: the settings path, the system's, or the shipped one (`FfmpegSet`) |

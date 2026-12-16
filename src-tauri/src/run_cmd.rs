@@ -1,13 +1,14 @@
 //! Converting: the checks before a start, the run in the background, its events for the window,
 //! the window title with the overall progress and keeping the computer awake.
 
+use crate::cue_cmd::{CueRef, Sheets};
 use crate::jobs::{Kind, RunHandle};
 use crate::state::AppState;
 use psyaudio_core::convert::{self, Job, Msg, Plan};
 use psyaudio_core::encode::{self, Codec, Env};
 use psyaudio_core::i18n::{t, tf};
 use psyaudio_core::settings::{OutputMode, Overwrite, Settings};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
@@ -23,6 +24,23 @@ mod tests {
     fn run_events_carry_their_kind() {
         let v = serde_json::to_value(RunEvent::Failed { id: 3, reason: "kaputt".into() }).unwrap();
         assert_eq!(v, serde_json::json!({ "kind": "Failed", "id": 3, "reason": "kaputt" }));
+    }
+
+    #[test]
+    fn the_chosen_format_plays_no_part_when_every_track_stays_as_it_is() {
+        let job = |keep: Option<Option<Codec>>| Job {
+            id: 0,
+            src: PathBuf::new(),
+            root: None,
+            tags: None,
+            audio: None,
+            cut: keep.map(|keep| convert::Cut { range: psyaudio_core::cue::Range { from: 0, to: None }, path: PathBuf::new(), keep }),
+        };
+        let mp3 = || job(Some(Some(Codec::Mp3)));
+        assert_eq!(kept_codec(&[mp3(), mp3()]), Some(Codec::Mp3));
+        assert_eq!(kept_codec(&[mp3(), job(None)]), None);
+        assert_eq!(kept_codec(&[job(Some(None)), mp3()]), None);
+        assert_eq!(kept_codec(&[]), None);
     }
 
     #[test]
@@ -118,10 +136,40 @@ impl Overall {
     }
 }
 
-type Items = Vec<(String, Option<String>)>;
+/// A file to convert, or a track within one.
+#[derive(Deserialize)]
+pub struct Item {
+    path: String,
+    root: Option<String>,
+    cue: Option<CueRef>,
+}
 
-fn jobs(items: Items) -> Vec<Job> {
-    items.into_iter().enumerate().map(|(id, (src, root))| Job { id, src: PathBuf::from(src), root: root.map(PathBuf::from), tags: None, audio: None }).collect()
+type Items = Vec<Item>;
+
+fn jobs(items: Items) -> Result<Vec<Job>, String> {
+    let mut sheets = Sheets::default();
+    items
+        .into_iter()
+        .enumerate()
+        .map(|(id, Item { path, root, cue })| {
+            let root = root.map(PathBuf::from);
+            match cue {
+                Some(c) => sheets.job(&c, id, root),
+                None => Ok(Job { id, src: PathBuf::from(path), root, tags: None, audio: None, cut: None }),
+            }
+        })
+        .collect()
+}
+
+/// The format of a run in which every track stays as it is, so the chosen format plays no part.
+fn kept_codec(jobs: &[Job]) -> Option<Codec> {
+    let mut kept = jobs.iter().map(|j| j.cut.as_ref().and_then(|c| c.keep));
+    let first = kept.next()??;
+    kept.all(|k| k.is_some()).then_some(first)
+}
+
+async fn read_jobs(items: Items) -> Result<Vec<Job>, String> {
+    tauri::async_runtime::spawn_blocking(move || jobs(items)).await.map_err(|e| e.to_string())?
 }
 
 /// The plan for a run, or why it cannot start (the texts the egui version showed).
@@ -147,11 +195,11 @@ pub async fn check_existing(state: State<'_, AppState>, settings: Settings, item
     if items.is_empty() {
         return Err(t("No files in the list").into());
     }
-    let plan = prepared(&state, &settings, codec, keep_structure)?;
-    if settings.overwrite != Overwrite::Ask || plan.outputs().is_empty() {
+    let jobs = read_jobs(items).await?;
+    let plan = prepared(&state, &settings, kept_codec(&jobs).unwrap_or(codec), keep_structure)?;
+    if settings.overwrite != Overwrite::Ask {
         return Ok(Vec::new());
     }
-    let jobs = jobs(items);
     tauri::async_runtime::spawn_blocking(move || {
         psyaudio_core::files::existing_outputs(&plan, &jobs, &HashMap::new()).into_iter().map(|p| p.to_string_lossy().into_owned()).collect()
     })
@@ -165,10 +213,14 @@ pub struct RunInfo {
     title: String,
     target: String,
     threads: usize,
+    /// An album is split without converting.
+    split: bool,
 }
 
-fn run_info(plan: &Plan, files: usize) -> RunInfo {
-    let title = if plan.codec == Codec::Multi {
+fn run_info(plan: &Plan, files: usize, split: bool) -> RunInfo {
+    let title = if split {
+        t("Splitting into tracks").to_string()
+    } else if plan.codec == Codec::Multi {
         tf(t("Converting to {0} formats"), &[("0", plan.enc.multi.len().to_string())])
     } else if plan.codec.is_tool() && plan.outputs().is_empty() {
         plan.codec.name().to_string()
@@ -179,7 +231,7 @@ fn run_info(plan: &Plan, files: usize) -> RunInfo {
     };
     let target =
         if plan.codec == Codec::Multi { plan.enc.multi.iter().map(|c| c.name()).collect::<Vec<_>>().join(", ") } else { plan.codec.name().to_string() };
-    RunInfo { title, target, threads: plan.threads.min(files).max(1) }
+    RunInfo { title, target, threads: plan.threads.min(files).max(1), split }
 }
 
 /// Starts converting `items`; `overwrite_list` are the existing targets ticked in the question.
@@ -198,14 +250,15 @@ pub async fn start_conversion(
     if items.is_empty() {
         return Err(t("No files in the list").into());
     }
-    let mut plan = prepared(&state, &settings, codec, keep_structure)?;
+    let jobs = read_jobs(items).await?;
+    let kept = kept_codec(&jobs);
+    let mut plan = prepared(&state, &settings, kept.unwrap_or(codec), keep_structure)?;
     if settings.overwrite == Overwrite::Ask {
         plan.overwrite = false;
         plan.overwrite_list = overwrite_list.into_iter().map(PathBuf::from).collect();
     }
     let handle = state.jobs.begin_conversion()?;
-    let jobs = jobs(items);
-    let info = run_info(&plan, jobs.len());
+    let info = run_info(&plan, jobs.len(), kept.is_some());
     let n = jobs.len();
     let (tx, rx) = channel();
     convert::start(plan, jobs, handle.cancel.clone(), tx);

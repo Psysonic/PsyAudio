@@ -4,6 +4,7 @@ mod batch_cmd;
 mod cd_cmd;
 mod close;
 mod commands;
+mod cue_cmd;
 mod effects_cmd;
 mod files_cmd;
 mod jobs;

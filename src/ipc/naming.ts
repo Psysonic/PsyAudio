@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import type { Preset } from "../ui/ChipEditor";
 import type { Settings } from "./bindings/Settings";
+import type { Item } from "./run";
 
 export interface NamingOptions {
   presets: Preset[];
@@ -20,15 +21,14 @@ export async function loadNamingOptions(): Promise<void> {
   useNaming.setState({ options });
 }
 
-/** Where the converter would write `path` with these settings; null for tool formats.
+/** Where the converter would write the file with these settings; null for tool formats.
  * `position` is its number and count among the list's files in its folder. */
 export function previewName(
   settings: Settings,
-  path: string,
-  root: string | null,
+  { path, root, cue }: Item,
   position: [number, number] | null = null,
 ): Promise<string | null> {
-  return invoke<string | null>("preview_name", { settings, path, root, position });
+  return invoke<string | null>("preview_name", { settings, path, root, position, cue });
 }
 
 /** The tags "Tags from file name" reads from `path`. */

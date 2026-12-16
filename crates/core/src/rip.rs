@@ -280,7 +280,7 @@ pub fn rip_thread(c: RipContext, tracks: Vec<(usize, u8, Tags)>, cancel: Arc<Ato
     let batch = convert::Batch::with_jobs(
         tracks
             .iter()
-            .map(|(_, n, tg)| Job { id: 0, src: PathBuf::from(format!("Track{n:02}.wav")), root: None, tags: Some(tg.clone()), audio: None })
+            .map(|(_, n, tg)| Job { id: 0, src: PathBuf::from(format!("Track{n:02}.wav")), root: None, tags: Some(tg.clone()), audio: None, cut: None })
             .collect(),
     );
     let mut log = vec![
@@ -377,7 +377,7 @@ pub fn rip_thread(c: RipContext, tracks: Vec<(usize, u8, Tags)>, cancel: Arc<Ato
         ));
         let _ = tx.send(RipMsg::Progress(row, 0.85, RipPhase::Encoding));
         let audio = Arc::new(cdrip::raw_to_audio(&rip.raw));
-        let job = Job { id: 0, src: PathBuf::from(format!("Track{number:02}.wav")), root: None, tags: Some(tg), audio: Some(audio) };
+        let job = Job { id: 0, src: PathBuf::from(format!("Track{number:02}.wav")), root: None, tags: Some(tg), audio: Some(audio), cut: None };
         match batch.run(&plan, &job, &cancel, &ctx) {
             Ok(outs) => {
                 for o in outs {
