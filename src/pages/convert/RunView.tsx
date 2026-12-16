@@ -129,10 +129,12 @@ export function RunView({ run }: { run: Run }) {
   let heading = run.title;
   let sub: string;
   if (finished) {
-    heading = t(plural(done, "Converted {0} file to {1}", "Converted {0} files to {1}"), {
-      0: String(done),
-      1: run.target,
-    });
+    heading = run.split
+      ? t(plural(done, "Split into {0} track", "Split into {0} tracks"), { 0: String(done) })
+      : t(plural(done, "Converted {0} file to {1}", "Converted {0} files to {1}"), {
+          0: String(done),
+          1: run.target,
+        });
     sub = t(
       plural(
         failed,

@@ -122,7 +122,7 @@ export function BatchPage() {
           .notify(t(plural(n, "{n} file found", "{n} files found"), { n: String(n) })),
       )
       .catch((e: unknown) => useUi.getState().notify(String(e)));
-  const items = () => found.map((p) => [p, root] as [string, string | null]);
+  const items = () => found.map((path) => ({ path, root, cue: null }));
 
   return (
     <div className="page">

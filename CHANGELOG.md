@@ -27,8 +27,15 @@ Every version has its own section. The section of a version becomes the text of 
 
 - "Choose cover on COV …" on the CD page, as in PsyTags: a click or right-click on the cover tile opens a menu with "Choose picture …" and COV (covers.musichoarders.xyz), which searches many shops and services at once. The browser shows COV with the disc's artist and album; a click on a cover takes it, and the caption names where it comes from, e.g. "From COV (Amazon Music)". A cover smaller than 500 × 500 or not a JPEG or PNG is refused on COV's page. COV is only ever asked by this click, never during a lookup.
 
+- An album that is one audio file with a CUE file is split into its tracks in the converter:
+  - The list shows the tracks at once, with number, title, artist and length from the CUE file and the cover from the folder, whether the CUE file, the audio file or the folder is added. A switch in the album's row goes back to one file. The original and the CUE file are never changed or deleted.
+  - "Tracks from CUE" in the format area keeps the format or converts. MP3 is cut without re-encoding and still to the exact sample; FLAC, WAV, AIFF, WavPack and ALAC are written again without loss. AAC, Opus, Vorbis, WMA and Monkey's Audio tracks are always converted, as they cannot be cut cleanly or written again as they are.
+  - CUE files in UTF-8, UTF-16 and Windows-1252 are read, also with several audio files in one sheet. When the audio file is missing or does not match, PsyAudio says so.
+- "Open" on the converter page replaces "Files" and "Folder" and offers files, a folder or a CUE file; the empty page has a button for a CUE file too.
+
 ### Changed
 
+- PsyAudio has a new wordmark: in the sidebar, on the welcome step of the setup and in the README.
 - The README describes the vinyl and cassette page, the Discogs results window and choosing a cover on COV.
 - The suite motto “Unleash Your Music” stands under the wordmark on the welcome step of the setup and above the version in Settings › Updates. It stays in English in every language.
 

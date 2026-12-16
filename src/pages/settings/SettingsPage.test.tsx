@@ -89,8 +89,8 @@ describe("settings page", () => {
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(600);
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(800);
     const run = newRun(
-      { title: "Umwandeln nach Opus", target: "Opus", threads: 1 },
-      [["C:\\Musik\\a.flac", null]],
+      { title: "Umwandeln nach Opus", target: "Opus", threads: 1, split: false },
+      [{ path: "C:\\Musik\\a.flac", root: null, cue: null }],
       0,
     );
     render(

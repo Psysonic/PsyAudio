@@ -6,11 +6,29 @@ import { fmtFormat, fmtLen, fmtSize } from "../../format";
 import { plural } from "../../i18n";
 import { revealFolder } from "../../ipc/files";
 import { useFiles } from "../../store/files";
+import { Segmented } from "../../ui/controls";
+import { showAlbum } from "./addFiles";
 import { groupRuns } from "./groupRuns";
 import { select } from "./selection";
 
 const GROUP_HEIGHT = 40;
 const ROW_HEIGHT = 34;
+
+/** An album with a CUE file: its tracks, or the one file it is. */
+function AlbumSwitch({ audio, split }: { audio: string; split: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <Segmented
+      hiddenLabel={t("Show the album as")}
+      value={split}
+      options={[
+        [true, t("Single tracks")],
+        [false, t("One file")],
+      ]}
+      onChange={(v) => showAlbum(audio, v ? "tracks" : "file")}
+    />
+  );
+}
 
 /** The converter's file list: album groups (display only), selection as in egui, virtualised. */
 export function FileList() {
@@ -20,7 +38,8 @@ export function FileList() {
   const selected = useFiles((s) => s.selected);
   const setSelected = useFiles((s) => s.setSelected);
   const removeSelected = useFiles((s) => s.removeSelected);
-  const rows = useMemo(() => groupRuns(files), [files]);
+  const albums = useFiles((s) => s.albums);
+  const rows = useMemo(() => groupRuns(files, albums), [files, albums]);
   const scroller = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; path: string } | null>(null);
 
@@ -89,11 +108,14 @@ export function FileList() {
                 <small>
                   {[
                     row.year,
-                    t(plural(row.count, "1 track", "{0} tracks"), { 0: String(row.count) }),
+                    // shown as one file, the album has no tracks to count
+                    row.album?.split !== false &&
+                      t(plural(row.count, "1 track", "{0} tracks"), { 0: String(row.count) }),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
                 </small>
+                {row.album && <AlbumSwitch {...row.album} />}
                 <span className={row.tagged ? "chip ok" : "chip bad"}>
                   {row.tagged ? <Check size={12} /> : <X size={12} />}
                   {t("Tags")}

@@ -21,6 +21,26 @@ describe("groupRuns", () => {
     expect(kinds(rows)).toEqual(["G:Band – Erstes", "F:0", "F:1", "G:Ensemble – Zweites", "F:2"]);
   });
 
+  it("album_with_a_cue_file_keeps_its_name_as_tracks_and_as_one_file", () => {
+    const tags = { "album artist": "Band", album: "Platte", year: "1999" };
+    const cue = { sheet: "/m/a.cue", audio: "/m/a.mp3", keep: null, lossy: true };
+    const tracks = [0, 1].map((track) => ({
+      ...file(`/m/0${track + 1} - Titel.mp3`, tags),
+      cue: { ...cue, track },
+    }));
+    const whole = file("/m/a.mp3", { title: "Ohne Album" });
+    const albums = { "/m/a.mp3": { whole, tracks } };
+
+    const split = groupRuns([...tracks, file("/m/b.mp3", tags)], albums);
+    // a loose file of the same album is not one of its tracks
+    expect(kinds(split)).toEqual(["G:Band – Platte", "F:0", "F:1", "G:Band – Platte", "F:2"]);
+    expect(split[0]).toMatchObject({ album: { audio: "/m/a.mp3", split: true }, year: "1999" });
+
+    const one = groupRuns([whole], albums);
+    expect(kinds(one)).toEqual(["G:Band – Platte", "F:0"]);
+    expect(one[0]).toMatchObject({ album: { audio: "/m/a.mp3", split: false } });
+  });
+
   it("no_reordering", () => {
     const a = { "album artist": "Band", album: "A" };
     const b = { "album artist": "Band", album: "B" };

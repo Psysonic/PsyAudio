@@ -40,6 +40,16 @@ and number of tracks, and shows the tracks of the one you select beside the disc
 - A release with more or fewer tracks can be taken as well; you then check the titles in the list.
 - "Open on Discogs" shows the release's page.
 
+### Split an album into tracks
+
+An album that is one long file with a CUE file now becomes single tracks. Choose "Open" and
+"CUE file …" in the converter, or drop the folder on the window.
+
+- Titles, artists and numbers come from the CUE file, the cover from the folder.
+- MP3, FLAC and other lossless files can stay as they are, with no loss of quality. Or convert the
+  tracks to any format.
+- Your original file stays untouched.
+
 ### Choose a cover on COV
 
 Click the cover on the CD page to choose a picture of your own or to search COV, which looks

@@ -28,16 +28,18 @@
   width: 64px;
 }
 .wordmark {
-  height: 34px;
-  margin: 0 6px 22px;
+  /* high enough for the fine parts of the lettering (arrows in the "o", bars over the "i") */
+  height: 42px;
+  flex: none;
+  margin: -4px 6px 18px;
   background: linear-gradient(135deg, var(--accent), var(--ctp-blue));
-  mask: var(--wordmark) left center / auto 34px no-repeat;
+  mask: var(--wordmark) left center / auto 42px no-repeat;
 }
 .side.collapsed .wordmark {
-  margin: 0 0 22px;
-  mask-size: auto 34px;
-  mask-position: 4px center;
-  width: 40px;
+  /* the "P" alone: it ends at 27 px, the "s" begins right after it */
+  width: 27px;
+  margin: -4px 0 18px;
+  align-self: center;
 }
 .grp {
   margin: 10px 8px 6px;

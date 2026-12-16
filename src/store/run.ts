@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Codec } from "../ipc/bindings/Codec";
+import type { Item, Items } from "../ipc/run";
 
 /** What Rust reports about a run (run_cmd::RunEvent). */
 export type RunEvent =
@@ -22,13 +23,13 @@ export interface RunInfo {
   title: string;
   target: string;
   threads: number;
+  /** An album is split without converting. */
+  split: boolean;
 }
 
 export type JobState = "waiting" | "running" | "done" | "skipped" | "failed";
 
-export interface JobView {
-  path: string;
-  root: string | null;
+export interface JobView extends Item {
   state: JobState;
   progress: number;
   stage: string;
@@ -52,12 +53,11 @@ export interface Run extends RunInfo {
   audioSecs: number;
 }
 
-export function newRun(info: RunInfo, items: [string, string | null][], audioSecs: number): Run {
+export function newRun(info: RunInfo, items: Items, audioSecs: number): Run {
   return {
     ...info,
-    jobs: items.map(([path, root]) => ({
-      path,
-      root,
+    jobs: items.map((item) => ({
+      ...item,
       state: "waiting",
       progress: 0,
       stage: "",
@@ -118,13 +118,15 @@ export function canRetry(run: Run): boolean {
   return run.elapsed !== null && run.jobs.some((j) => j.state === "failed");
 }
 
-export function failedItems(run: Run): [string, string | null][] {
-  return run.jobs.filter((j) => j.state === "failed").map((j) => [j.path, j.root]);
+export function failedItems(run: Run): Items {
+  return run.jobs
+    .filter((j) => j.state === "failed")
+    .map(({ path, root, cue }) => ({ path, root, cue }));
 }
 
 /** An open "Files already exist" question (converter or batch page). */
 export interface OverwriteAsk {
-  items: [string, string | null][];
+  items: Items;
   codec: Codec;
   keepStructure: boolean;
   paths: string[];

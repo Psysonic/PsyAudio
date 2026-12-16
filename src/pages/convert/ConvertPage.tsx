@@ -1,41 +1,30 @@
-import { open } from "@tauri-apps/plugin-dialog";
-import { FolderPlus, Play, Plus, X } from "lucide-react";
+import { Play, Scissors, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { fmtLen } from "../../format";
 import { plural } from "../../i18n";
-import { inputExtensions } from "../../ipc/files";
 import { useNaming } from "../../ipc/naming";
 import { FooterBar } from "../../shell/FooterBar";
 import { PageHeader } from "../../shell/PageHeader";
 import { SidePanel } from "../../shell/SidePanel";
 import { StepTiles, type Tile } from "../../shell/StepTiles";
+import { toItem } from "../../store/cueTracks";
 import { type EffectEntry, useEffects } from "../../store/effects";
 import { useEncode } from "../../store/encode";
 import { useFiles } from "../../store/files";
 import { useRun } from "../../store/run";
 import { useSettings } from "../../store/settings";
-import { addFiles } from "./addFiles";
 import { DropZone } from "./DropZone";
 import "./convert.css";
 import { EffectsPanel } from "./EffectsPanel";
 import { FileList } from "./FileList";
 import { FormatPanel } from "./FormatPanel";
 import { NamingPanel } from "./NamingPanel";
+import { OpenMenu, pickCue, pickFiles } from "./OpenMenu";
 import { RunView } from "./RunView";
 import { convert } from "./runFlow";
 import { SavePanel } from "./SavePanel";
 import { codecSummary, effectsSummary, namingSummary, saveSummary } from "./summary";
-
-export async function pickFiles() {
-  const extensions = await inputExtensions();
-  const picked = await open({ multiple: true, filters: [{ name: "Audio", extensions }] });
-  if (picked) await addFiles(Array.isArray(picked) ? picked : [picked]);
-}
-
-async function pickFolder() {
-  const picked = await open({ directory: true });
-  if (typeof picked === "string") await addFiles([picked]);
-}
+import { useCueMode } from "./useCueMode";
 
 /** Stable empty list while the effect catalogue loads (a new [] each render would re-render). */
 const NO_ENTRIES: EffectEntry[] = [];
@@ -47,6 +36,7 @@ export function ConvertPage() {
   const removeSelected = useFiles((s) => s.removeSelected);
   const clear = useFiles((s) => s.clear);
   const settings = useSettings((s) => s.settings);
+  const { mode, split } = useCueMode();
   const run = useRun((s) => s.run);
   const options = useEncode((s) => s.options);
   const naming = useNaming((s) => s.options);
@@ -64,7 +54,9 @@ export function ConvertPage() {
     {
       id: "format",
       title: t("Format"),
-      summary: codecSummary(settings.codec, settings.enc, options, t),
+      summary: split
+        ? t("Without re-encoding")
+        : codecSummary(settings.codec, settings.enc, options, t),
     },
     { id: "save", title: t("Save to"), summary: saveSummary(settings, t) },
     { id: "naming", title: t("Naming"), summary: namingSummary(settings, naming, t) },
@@ -77,18 +69,16 @@ export function ConvertPage() {
   const titles = Object.fromEntries(tiles.map((x) => [x.id, x.title]));
   const seconds = files.reduce((sum, f) => sum + (f.info?.seconds ?? 0), 0);
 
+  const count =
+    files.length > 0 && files.every((f) => f.cue)
+      ? plural(files.length, "1 track · {1}", "{0} tracks · {1}")
+      : plural(files.length, "{0} file · {1}", "{0} files · {1}");
+
   return (
     <div className="page">
       <div className="page-main">
         <PageHeader title={t("Convert")} page="convert" firstTile="format">
-          <button type="button" className="btn" onClick={() => void pickFiles()}>
-            <Plus size={16} />
-            {t("Files")}
-          </button>
-          <button type="button" className="btn" onClick={() => void pickFolder()}>
-            <FolderPlus size={16} />
-            {t("Folder")}
-          </button>
+          <OpenMenu />
           <button
             type="button"
             className="btn"
@@ -104,12 +94,16 @@ export function ConvertPage() {
         </PageHeader>
         <StepTiles page="convert" tiles={tiles} />
         <div className="content">
-          {files.length > 0 ? <FileList /> : <DropZone onPick={() => void pickFiles()} />}
+          {files.length > 0 ? (
+            <FileList />
+          ) : (
+            <DropZone onPick={() => void pickFiles()} onPickCue={() => void pickCue()} />
+          )}
         </div>
         <FooterBar
           summary={
             <b>
-              {t(plural(files.length, "{0} file · {1}", "{0} files · {1}"), {
+              {t(count, {
                 0: String(files.length),
                 1: fmtLen(seconds),
               })}
@@ -121,12 +115,12 @@ export function ConvertPage() {
             className="btn primary"
             disabled={files.length === 0}
             onClick={() => {
-              const items = files.map((f) => [f.path, f.root] as [string, string | null]);
+              const items = files.map((f) => toItem(f, mode));
               void convert(items, settings.codec);
             }}
           >
-            <Play size={16} />
-            {t("Convert")}
+            {split ? <Scissors size={16} /> : <Play size={16} />}
+            {split ? t("Split") : t("Convert")}
           </button>
         </FooterBar>
       </div>

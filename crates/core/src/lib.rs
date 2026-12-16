@@ -7,6 +7,7 @@ pub mod convert;
 pub mod cov;
 pub mod cover;
 pub mod ctdb;
+pub mod cue;
 pub mod dsp;
 pub mod encode;
 pub mod ffmpeg;

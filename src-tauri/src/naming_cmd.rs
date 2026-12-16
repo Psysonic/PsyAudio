@@ -1,15 +1,16 @@
 //! Folder and file names from chips: the chips on offer, presets, a preview of the target path,
 //! and the preview for "Tags from file name".
 
+use crate::cue_cmd::{CueRef, Sheets};
 use crate::state::AppState;
-use psyaudio_core::convert;
+use psyaudio_core::convert::{self, Job};
 use psyaudio_core::ffmpeg::FfmpegSet;
 use psyaudio_core::naming;
 use psyaudio_core::settings::Settings;
 use psyaudio_core::tags;
 use serde::Serialize;
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tauri::State;
 
 #[cfg(test)]
@@ -95,11 +96,24 @@ pub async fn preview_name(
     path: String,
     root: Option<String>,
     position: Option<(usize, usize)>,
+    cue: Option<CueRef>,
 ) -> Result<Option<String>, String> {
     let cache = crate::tools_cmd::ffmpeg(&state, &settings.tools.ffmpeg, false);
-    tauri::async_runtime::spawn_blocking(move || preview(&settings, Path::new(&path), root.as_deref().map(Path::new), position, cache.set))
-        .await
-        .map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || match cue {
+        Some(c) => Ok(preview_track(&settings, &Sheets::default().job(&c, 0, root.map(PathBuf::from))?, position, cache.set)),
+        None => Ok(preview(&settings, Path::new(&path), root.as_deref().map(Path::new), position, cache.set)),
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The same for a track of an album kept as one file.
+fn preview_track(s: &Settings, job: &Job, position: Option<(usize, usize)>, ffmpeg: FfmpegSet) -> Option<String> {
+    let plan = convert::plan_from_settings(s, s.codec, ffmpeg);
+    let plan = plan.for_job(job);
+    let tags = job.tags.clone().unwrap_or_default();
+    let to = plan.destination(job.path(), job.root.as_deref(), &tags, &tags::Info::default(), *plan.outputs().first()?, position);
+    Some(to.to_string_lossy().into_owned())
 }
 
 /// The tags "Tags from file name" would read from `path` with `scheme`.

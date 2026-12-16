@@ -208,7 +208,7 @@ pub fn save_thread(job: SaveJob, cancel: Arc<AtomicBool>, tx: Sender<SaveMsg>) {
         jobs.push((row, tg));
     }
     let batch = convert::Batch::with_jobs(
-        jobs.iter().map(|(row, tg)| Job { id: 0, src: cut_path(&temp, *row), root: None, tags: Some(tg.clone()), audio: None }).collect(),
+        jobs.iter().map(|(row, tg)| Job { id: 0, src: cut_path(&temp, *row), root: None, tags: Some(tg.clone()), audio: None, cut: None }).collect(),
     );
     let _claim = claim(&mut plan, &jobs);
     let (ctx, crx) = channel::<Msg>();
@@ -223,7 +223,7 @@ pub fn save_thread(job: SaveJob, cancel: Arc<AtomicBool>, tx: Sender<SaveMsg>) {
         let f = if tr.clean { filter.as_deref() } else { None };
         let result = clean::extract(&ffmpeg, &side, tr.from, tr.to, f, &cut, &cancel).and_then(|()| {
             let _ = tx.send(SaveMsg::Progress { row, fraction: 0.5 });
-            let job = Job { id: 0, src: cut.clone(), root: None, tags: Some(tg), audio: None };
+            let job = Job { id: 0, src: cut.clone(), root: None, tags: Some(tg), audio: None, cut: None };
             batch.run(&plan, &job, &cancel, &ctx)
         });
         let _ = std::fs::remove_file(&cut);

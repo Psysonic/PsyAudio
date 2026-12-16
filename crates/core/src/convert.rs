@@ -1,6 +1,7 @@
 //! The conversion run: a pool of workers that decode, process, encode and tag each file.
 
 use crate::audio::{self, Audio};
+use crate::cue::Range;
 use crate::dsp::{self, Effect};
 use crate::encode::{self, Codec, EncSettings, Env, Tools};
 use crate::ffmpeg::FfmpegSet;
@@ -8,6 +9,7 @@ use crate::loudness;
 use crate::naming;
 use crate::settings::OutputMode;
 use crate::tags::{self, Tags};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -24,6 +26,26 @@ pub struct Job {
     pub tags: Option<Tags>,
     /// Audio already in memory (CD ripper).
     pub audio: Option<Arc<Audio>>,
+    /// Only a part of the source: a track of an album kept as one file.
+    pub cut: Option<Cut>,
+}
+
+/// A track cut out of its source (see `cue`).
+#[derive(Clone, Debug)]
+pub struct Cut {
+    pub range: Range,
+    /// The path the track would have as a file of its own.
+    pub path: PathBuf,
+    /// Write it in this format, the source's own, without losing quality; effects on the sound
+    /// and the run's format do not apply.
+    pub keep: Option<Codec>,
+}
+
+impl Job {
+    /// The path names, numbers and folders go by: the source, or the track within it.
+    pub fn path(&self) -> &Path {
+        self.cut.as_ref().map_or(&self.src, |c| &c.path)
+    }
 }
 
 #[derive(Clone)]
@@ -119,6 +141,19 @@ pub const OUTPUT_MIN_FREE: u64 = 256_000;
 impl Plan {
     fn env(&self) -> Env<'_> {
         Env { ffmpeg: &self.ffmpeg, tools: &self.tools, temp: &self.temp }
+    }
+
+    /// The plan as it applies to `job`: a track that keeps its source's format only takes the
+    /// effects that leave the sound alone.
+    pub fn for_job(&self, job: &Job) -> Cow<'_, Plan> {
+        let Some(codec) = job.cut.as_ref().and_then(|c| c.keep) else { return Cow::Borrowed(self) };
+        let mut plan = self.clone();
+        plan.codec = codec;
+        // as the source, whatever is set for new files
+        plan.enc.wav_match_source = true;
+        plan.enc.aiff_match_source = true;
+        plan.effects.retain(|e| !e.is_audio() && !matches!(e, Effect::ReplayGain { .. } | Effect::ConditionalEncoding { .. }));
+        Cow::Owned(plan)
     }
 
     /// Codecs that produce files in this run.
@@ -262,10 +297,10 @@ impl Shared {
     fn new(jobs: Vec<Job>) -> Shared {
         let mut by_folder: HashMap<PathBuf, Vec<(PathBuf, Option<Tags>)>> = HashMap::new();
         for j in &jobs {
-            by_folder.entry(j.src.parent().map(Path::to_path_buf).unwrap_or_default()).or_default().push((j.src.clone(), j.tags.clone()));
+            by_folder.entry(j.path().parent().map(Path::to_path_buf).unwrap_or_default()).or_default().push((j.path().to_path_buf(), j.tags.clone()));
         }
         Shared {
-            positions: folder_positions(jobs.iter().map(|j| j.src.as_path())),
+            positions: folder_positions(jobs.iter().map(Job::path)),
             by_folder,
             folder_albums: Mutex::new(HashMap::new()),
             queue: Mutex::new(jobs.into_iter().collect()),
@@ -766,7 +801,7 @@ mod safety_tests {
     }
     fn run(plan: &Plan, batch: &Batch, src: &Path, id: usize) -> Result<Vec<PathBuf>, String> {
         let (tx, _rx) = std::sync::mpsc::channel();
-        batch.run(plan, &Job { id, src: src.to_path_buf(), root: None, tags: None, audio: None }, &AtomicBool::new(false), &tx)
+        batch.run(plan, &Job { id, src: src.to_path_buf(), root: None, tags: None, audio: None, cut: None }, &AtomicBool::new(false), &tx)
     }
 
     #[test]
@@ -1140,8 +1175,14 @@ pub fn copy_file(src: &Path, dest: &Path, cancel: &AtomicBool, progress: impl Fn
 }
 
 fn run_job(plan: &Plan, job: &Job, cancel: &AtomicBool, tx: &Sender<Msg>, shared: &Shared) -> Result<JobResult, String> {
+    let plan = &*plan.for_job(job);
     let env = plan.env();
     let id = job.id;
+    let position = shared.position(job.path());
+    if job.cut.is_some() && matches!(plan.codec, Codec::TagUpdate | Codec::TagFromFilename | Codec::ReplayGainOnly) {
+        // these write into the source, which holds the other tracks too
+        return Err(crate::i18n::t("This tool needs whole files. Set the album to “One file”.").into());
+    }
     let (mut t, info) = match &job.tags {
         Some(t) => (t.clone(), tags::Info::default()),
         None => tags::read(&job.src),
@@ -1153,9 +1194,13 @@ fn run_job(plan: &Plan, job: &Job, cancel: &AtomicBool, tx: &Sender<Msg>, shared
         if let Effect::ConditionalEncoding { skip_ext, copy_instead } = e {
             let want = skip_ext.trim().trim_start_matches('.').to_ascii_lowercase();
             if !want.is_empty() && want == src_ext {
+                // a track has to be cut out in any case; only whole files are copied as they are
+                if *copy_instead && job.cut.is_some() {
+                    continue;
+                }
                 if *copy_instead {
                     if let Some(c) = plan.outputs().first() {
-                        let mut dest = plan.destination(&job.src, job.root.as_deref(), &t, &info, *c, shared.position(&job.src));
+                        let mut dest = plan.destination(job.path(), job.root.as_deref(), &t, &info, *c, position);
                         dest.set_extension(&src_ext);
                         // the same rules as for converted files
                         if same_path(&dest, &job.src) {
@@ -1185,7 +1230,7 @@ fn run_job(plan: &Plan, job: &Job, cancel: &AtomicBool, tx: &Sender<Msg>, shared
     // tools that only touch tags
     match plan.codec {
         Codec::TagUpdate => {
-            apply_tag_processing(&plan.effects, &mut t, shared.position(&job.src));
+            apply_tag_processing(&plan.effects, &mut t, position);
             tags::write(&job.src, &t, true)?;
             return Ok(JobResult::Done { outputs: vec![job.src.clone()], audio_secs: info.seconds, note: crate::i18n::t("Tags updated").into() });
         }
@@ -1210,11 +1255,15 @@ fn run_job(plan: &Plan, job: &Job, cancel: &AtomicBool, tx: &Sender<Msg>, shared
     let progress_decode = |f: f32| {
         let _ = tx.send(Msg::Progress(id, f * 0.35, crate::i18n::t("Decoding")));
     };
-    let mut a = match &job.audio {
-        Some(a) => (**a).clone(),
-        None => audio::decode(&job.src, env.ffmpeg.for_decode().map(|f| f.path.as_path()), cancel, &progress_decode)?,
+    // an MP3 track that stays MP3 is cut between its frames, without decoding
+    let frames_only = job.cut.as_ref().filter(|c| c.keep == Some(Codec::Mp3)).map(|c| c.range);
+    let mut a = match (&job.audio, &job.cut) {
+        (Some(a), _) => (**a).clone(),
+        _ if frames_only.is_some() => Audio { rate: 0, channels: 0, bits: 16, float: false, lossless: false, data: Vec::new() },
+        (None, Some(cut)) => audio::decode_range(&job.src, cut.range, env.ffmpeg.for_decode().map(|f| f.path.as_path()), cancel, &progress_decode)?,
+        (None, None) => audio::decode(&job.src, env.ffmpeg.for_decode().map(|f| f.path.as_path()), cancel, &progress_decode)?,
     };
-    let original_secs = a.seconds();
+    let mut original_secs = if frames_only.is_some() { 0.0 } else { a.seconds() };
     let _ = tx.send(Msg::Progress(id, 0.35, crate::i18n::t("Effects")));
 
     match plan.codec {
@@ -1243,7 +1292,7 @@ fn run_job(plan: &Plan, job: &Job, cancel: &AtomicBool, tx: &Sender<Msg>, shared
                     "{0}\n  Length {1} · {2} Hz · {3} bit · {4} channels · {5} · peak {6} dBFS · loudness {7} LUFS",
                 )),
                 &[
-                    ("0", format!("{}", job.src.display())),
+                    ("0", format!("{}", job.path().display())),
                     ("1", audio::fmt_len(original_secs).to_string()),
                     ("2", format!("{}", a.rate)),
                     ("3", format!("{}", a.bits)),
@@ -1262,7 +1311,7 @@ fn run_job(plan: &Plan, job: &Job, cancel: &AtomicBool, tx: &Sender<Msg>, shared
             let crc = audio::crc32(&bytes, 0);
             let _ = tx.send(Msg::Report(crate::i18n::tf(
                 crate::i18n::t("{0}  CRC32 (16-bit PCM): {crc}"),
-                &[("0", format!("{}", job.src.display())), ("crc", format!("{crc:08X}"))],
+                &[("0", format!("{}", job.path().display())), ("crc", format!("{crc:08X}"))],
             )));
             return Ok(JobResult::Done { outputs: vec![], audio_secs: original_secs, note: format!("CRC {crc:08X}") });
         }
@@ -1289,7 +1338,7 @@ fn run_job(plan: &Plan, job: &Job, cancel: &AtomicBool, tx: &Sender<Msg>, shared
             if lufs <= -69.9 {
                 let _ = tx.send(Msg::Report(crate::i18n::tf(
                     crate::i18n::t("{0}: silence detected, no ReplayGain track value"),
-                    &[("0", format!("{}", job.src.display()))],
+                    &[("0", format!("{}", job.path().display()))],
                 )));
             } else {
                 let gain = loudness::replaygain(lufs, peak, *target_lufs as f64, *max_gain as f64, *clip_prevention);
@@ -1320,7 +1369,7 @@ fn run_job(plan: &Plan, job: &Job, cancel: &AtomicBool, tx: &Sender<Msg>, shared
     }
     // names and the album key come from the source's tags (see `Plan::destination`)
     let source_tags = t.clone();
-    apply_tag_processing(&plan.effects, &mut t, shared.position(&job.src));
+    apply_tag_processing(&plan.effects, &mut t, position);
     if !plan.copy_tags && job.tags.is_none() {
         let keep_rg: Vec<(String, String)> = tags::RG_FIELDS.iter().map(|k| (k.to_string(), t.get(k).to_string())).filter(|x| !x.1.is_empty()).collect();
         t = Tags::default();
@@ -1352,7 +1401,7 @@ fn run_job(plan: &Plan, job: &Job, cancel: &AtomicBool, tx: &Sender<Msg>, shared
     }
     // every converted file names its album artist (players sort albums by it)
     if !t.fields.is_empty() && t.get("album artist").trim().is_empty() && !removes_album_artist(&plan.effects) {
-        let aa = shared.album_artist(&job.src, &t, &plan.effects);
+        let aa = shared.album_artist(job.path(), &t, &plan.effects);
         if !aa.is_empty() {
             t.set("album artist", aa);
         }
@@ -1393,7 +1442,7 @@ fn run_job(plan: &Plan, job: &Job, cancel: &AtomicBool, tx: &Sender<Msg>, shared
             if cancel.load(Ordering::Relaxed) {
                 return Err(crate::i18n::t("cancelled").into());
             }
-            let mut dest = plan.destination(&job.src, job.root.as_deref(), &source_tags, &info, *codec, shared.position(&job.src));
+            let mut dest = plan.destination(job.path(), job.root.as_deref(), &source_tags, &info, *codec, position);
             if !suffix.is_empty() {
                 let stem = dest.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
                 dest.set_file_name(format!("{stem}{suffix}.{}", codec.ext()));
@@ -1420,7 +1469,10 @@ fn run_job(plan: &Plan, job: &Job, cancel: &AtomicBool, tx: &Sender<Msg>, shared
             let prog = |f: f32| {
                 let _ = tx.send(Msg::Progress(id, base + span * f, crate::i18n::t("Encoding")));
             };
-            let result = encode::encode(*codec, &plan.enc, piece, &tmp, &meta, &env, cancel, &prog);
+            let result = match frames_only {
+                Some(range) => crate::cue::mp3::cut(&job.src, range, &tmp, cancel).map(|seconds| original_secs = seconds),
+                None => encode::encode(*codec, &plan.enc, piece, &tmp, &meta, &env, cancel, &prog),
+            };
             if let Err(e) = result {
                 on_error(plan, &tmp, &dest);
                 return Err(e);
@@ -1511,6 +1563,8 @@ fn run_job(plan: &Plan, job: &Job, cancel: &AtomicBool, tx: &Sender<Msg>, shared
     // the source goes only when every output was written now and none of them is the source
     if plan.effects.contains(&Effect::DeleteSource)
         && job.audio.is_none()
+        // the other tracks still need it
+        && job.cut.is_none()
         && !outputs.is_empty()
         && kept.is_empty()
         && !outputs.iter().any(|o| same_path(o, &job.src))
@@ -1649,7 +1703,7 @@ mod tests {
         let (tx, rx) = std::sync::mpsc::channel();
         let batch = Batch::new();
         let cancel = AtomicBool::new(false);
-        let job = Job { id: 0, src: src.clone(), root: None, tags: None, audio: None };
+        let job = Job { id: 0, src: src.clone(), root: None, tags: None, audio: None, cut: None };
         let outs = batch.run(&plan, &job, &cancel, &tx).expect("conversion");
         batch.finish(&plan, &tx);
         drop(tx);
@@ -1757,7 +1811,7 @@ mod year_tests {
             folder_swap: None,
         };
         let (tx, _rx) = std::sync::mpsc::channel();
-        let job = Job { id: 0, src: PathBuf::from("Track01.wav"), root: None, tags: Some(t), audio: Some(Arc::new(a)) };
+        let job = Job { id: 0, src: PathBuf::from("Track01.wav"), root: None, tags: Some(t), audio: Some(Arc::new(a)), cut: None };
         let outs = Batch::new().run(&plan, &job, &AtomicBool::new(false), &tx).expect("conversion");
         assert_eq!(outs.len(), 6, "{outs:?}");
         for o in &outs {
@@ -1835,7 +1889,7 @@ mod effect_behaviour_tests {
 
     #[test]
     fn album_artist_is_the_artist_or_various_artists() {
-        let job = |p: &str, t: Tags| Job { id: 0, src: PathBuf::from(p), root: None, tags: Some(t), audio: None };
+        let job = |p: &str, t: Tags| Job { id: 0, src: PathBuf::from(p), root: None, tags: Some(t), audio: None, cut: None };
         let one = tags(&[("artist", "Band"), ("album", "Platte")]);
         let other = tags(&[("artist", "Gast"), ("album", "Platte")]);
         let shared = Shared::new(vec![job("/m/a/1.wav", one.clone()), job("/m/a/2.wav", one.clone())]);

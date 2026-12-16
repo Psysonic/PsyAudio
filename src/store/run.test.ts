@@ -3,8 +3,8 @@ import { applyEvent, canRetry, failedItems, newRun, overallProgress, type Run } 
 
 function run(states: string[]): Run {
   const r = newRun(
-    { title: "Umwandeln nach Opus", target: "Opus", threads: 2 },
-    states.map((_, i) => [`C:\\Musik\\${i}.flac`, null]),
+    { title: "Umwandeln nach Opus", target: "Opus", threads: 2, split: false },
+    states.map((_, i) => ({ path: `C:\\Musik\\${i}.flac`, root: null, cue: null })),
     0,
   );
   return states.reduce<Run>((acc, s, id) => {
@@ -43,7 +43,7 @@ describe("run", () => {
     expect(canRetry(finished(run(["done", "done"])))).toBe(false);
     const failed = finished(run(["failed", "done"]));
     expect(canRetry(failed)).toBe(true);
-    expect(failedItems(failed)).toEqual([["C:\\Musik\\0.flac", null]]);
+    expect(failedItems(failed)).toEqual([{ path: "C:\\Musik\\0.flac", root: null, cue: null }]);
   });
 
   it("events_update_jobs", () => {

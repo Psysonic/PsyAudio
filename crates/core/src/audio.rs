@@ -1,5 +1,6 @@
 //! Audio buffers, decoding (built-in decoders, FFmpeg as fallback) and PCM writers.
 
+use crate::cue::Range;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -242,12 +243,22 @@ pub type Progress<'a> = &'a dyn Fn(f32);
 
 /// Decode a whole file into memory.
 pub fn decode(path: &Path, ffmpeg: Option<&Path>, cancel: &AtomicBool, progress: Progress) -> Result<Audio, String> {
-    match decode_builtin(path, cancel, progress) {
+    decode_part(path, None, ffmpeg, cancel, progress)
+}
+
+/// Only `range` of the file, exact to the sample: a track of an album kept as one file does not
+/// need the whole album in memory.
+pub fn decode_range(path: &Path, range: Range, ffmpeg: Option<&Path>, cancel: &AtomicBool, progress: Progress) -> Result<Audio, String> {
+    decode_part(path, Some(range), ffmpeg, cancel, progress)
+}
+
+fn decode_part(path: &Path, range: Option<Range>, ffmpeg: Option<&Path>, cancel: &AtomicBool, progress: Progress) -> Result<Audio, String> {
+    match decode_builtin(path, range, cancel, progress) {
         Ok(a) => Ok(a),
         // a damaged file stays an error: FFmpeg would hide the damage and give shorter audio
         Err(Fail::Stop(e)) => Err(e),
         Err(Fail::Unsupported(e)) => match ffmpeg {
-            Some(ff) => decode_ffmpeg(path, ff, cancel),
+            Some(ff) => decode_ffmpeg(path, range, ff, cancel),
             None => Err(crate::i18n::tf(crate::i18n::t("{e} (this format needs FFmpeg – see Settings)"), &[("e", e.to_string())])),
         },
     }
@@ -261,7 +272,7 @@ enum Fail {
     Stop(String),
 }
 
-fn decode_builtin(path: &Path, cancel: &AtomicBool, progress: Progress) -> Result<Audio, Fail> {
+fn decode_builtin(path: &Path, range: Option<Range>, cancel: &AtomicBool, progress: Progress) -> Result<Audio, Fail> {
     use symphonia::core::audio::SampleBuffer;
     use symphonia::core::codecs::{DecoderOptions, CODEC_TYPE_NULL};
     use symphonia::core::errors::Error;
@@ -322,6 +333,20 @@ fn decode_builtin(path: &Path, cancel: &AtomicBool, progress: Progress) -> Resul
     let mut buf: Option<SampleBuffer<f32>> = None;
     let mut decoded_frames: u64 = 0;
     let mut bad_packets = 0u32;
+    // the part asked for, in samples of the decoded stream; an encoder's silence at the start
+    // (its delay) lies before the music the times refer to
+    let (from, to) = range.map_or((0, None), |r| {
+        let delay = if lossless { 0 } else { params.delay.unwrap_or(0) as u64 };
+        let (from, to) = r.samples(audio.rate);
+        (if from == 0 { 0 } else { from + delay }, to.map(|t| t + delay))
+    });
+    // packets before it are passed over where each packet stands alone; MP3 needs a run-up
+    let run_up = match codec {
+        _ if range.is_none() || total_frames == 0 => None,
+        CODEC_TYPE_MP3 => Some(20 * 1152),
+        _ if lossless => Some(0),
+        _ => None,
+    };
     loop {
         if cancel.load(Ordering::Relaxed) {
             return Err(Fail::Stop(crate::i18n::t("cancelled").into()));
@@ -335,6 +360,13 @@ fn decode_builtin(path: &Path, cancel: &AtomicBool, progress: Progress) -> Resul
         if packet.track_id() != track_id {
             continue;
         }
+        if to.is_some_and(|t| decoded_frames >= t) {
+            break;
+        }
+        if run_up.is_some_and(|n| decoded_frames + packet.dur() + n <= from) {
+            decoded_frames += packet.dur();
+            continue;
+        }
         match decoder.decode(&packet) {
             Ok(decoded) => {
                 let spec = *decoded.spec();
@@ -344,16 +376,26 @@ fn decode_builtin(path: &Path, cancel: &AtomicBool, progress: Progress) -> Resul
                 }
                 let b = buf.as_mut().unwrap();
                 b.copy_interleaved_ref(decoded);
-                audio.data.extend_from_slice(b.samples());
                 audio.rate = spec.rate;
                 audio.channels = spec.channels.count();
-                decoded_frames += (b.samples().len() / audio.channels.max(1)) as u64;
-                if total_frames > 0 {
-                    progress((decoded_frames as f32 / total_frames as f32).min(1.0));
+                let channels = audio.channels.max(1);
+                let frames = (b.samples().len() / channels) as u64;
+                let first = from.saturating_sub(decoded_frames).min(frames);
+                let end = to.map_or(frames, |t| t.saturating_sub(decoded_frames).min(frames)).max(first);
+                audio.data.extend_from_slice(&b.samples()[first as usize * channels..end as usize * channels]);
+                decoded_frames += frames;
+                let wanted = to.unwrap_or(total_frames);
+                if wanted > from {
+                    progress((decoded_frames.saturating_sub(from) as f32 / (wanted - from) as f32).min(1.0));
                 }
             }
             Err(Error::DecodeError(_)) => {
-                bad_packets += 1;
+                // the first MP3 frames of a run-up lack the data of the frames passed over
+                if run_up.is_some() && decoded_frames + packet.dur() <= from {
+                    decoded_frames += packet.dur();
+                } else {
+                    bad_packets += 1;
+                }
                 continue;
             }
             Err(e) => return Err(Fail::Stop(crate::i18n::tf(crate::i18n::t("Decoding error: {e}"), &[("e", format!("{e}"))]))),
@@ -369,10 +411,11 @@ fn decode_builtin(path: &Path, cancel: &AtomicBool, progress: Progress) -> Resul
         )));
     }
     // more than a tenth of a second missing against the length in the header: cut off
-    if total_frames > 0 && decoded_frames < total_frames && total_frames - decoded_frames > (audio.rate as u64 / 10).max(1) {
+    let expected = to.unwrap_or(total_frames);
+    if expected > 0 && decoded_frames < expected && expected - decoded_frames > (audio.rate as u64 / 10).max(1) {
         return Err(Fail::Stop(crate::i18n::tf(
             crate::i18n::t("File is damaged: ends after {0} of {1}"),
-            &[("0", fmt_len(decoded_frames as f64 / audio.rate as f64)), ("1", fmt_len(total_frames as f64 / audio.rate as f64))],
+            &[("0", fmt_len(decoded_frames as f64 / audio.rate as f64)), ("1", fmt_len(expected as f64 / audio.rate as f64))],
         )));
     }
     Ok(audio)
@@ -460,6 +503,44 @@ mod encoder_tests {
 #[cfg(test)]
 mod decode_tests {
     use super::*;
+
+    /// Every track decoded on its own, put together, gives what the whole file decodes to.
+    #[test]
+    fn ranges_add_up_to_the_whole_file() {
+        let Some(ff) = find_tool("", "ffmpeg") else { return };
+        let dir = std::env::temp_dir().join(format!("psyaudio-range-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let sweep = crate::cue::sweep_for_tests(8.0);
+        write_wav(&dir.join("a.wav"), &sweep, PcmFormat::S16).unwrap();
+        let none = AtomicBool::new(false);
+        for (name, args) in [
+            ("a.wav", None),
+            ("a.flac", Some(&["-c:a", "flac"][..])),
+            ("a.m4a", Some(&["-c:a", "alac"])),
+            ("a.mp3", Some(&["-q:a", "5"])),
+            ("b.m4a", Some(&["-c:a", "aac"])),
+            ("a.ogg", Some(&["-c:a", "libvorbis"])),
+            ("a.opus", Some(&["-c:a", "libopus"])),
+        ] {
+            let p = dir.join(name);
+            if let Some(args) = args {
+                assert!(Command::new(&ff).args(["-v", "error", "-y", "-i"]).arg(dir.join("a.wav")).args(args).arg(&p).status().unwrap().success(), "{name}");
+            }
+            let whole = decode(&p, Some(&ff), &none, &|_| {}).unwrap();
+            let mut joined = Vec::new();
+            for (from, to) in [(0, Some(187)), (187, Some(400)), (400, None)] {
+                joined.extend(decode_range(&p, Range { from, to }, Some(&ff), &none, &|_| {}).unwrap().data);
+            }
+            assert_eq!(joined.len(), whole.data.len(), "{name}: length");
+            // Opus starts anew at each cut and needs a moment to settle; everything else is exact
+            let limit = if name.ends_with(".opus") { 0.05 } else { 1e-4 };
+            let worst = joined.iter().zip(&whole.data).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
+            assert!(worst < limit, "{name}: differs by {worst}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn a_cut_off_file_is_reported_not_shortened() {
         let p = std::env::temp_dir().join(format!("psyaudio-cut-{}.wav", std::process::id()));
@@ -524,12 +605,20 @@ pub fn ffprobe_info(ffmpeg: &Path, path: &Path) -> Option<(u32, usize, u16, Stri
     }
 }
 
-fn decode_ffmpeg(path: &Path, ffmpeg: &Path, cancel: &AtomicBool) -> Result<Audio, String> {
+fn decode_ffmpeg(path: &Path, range: Option<Range>, ffmpeg: &Path, cancel: &AtomicBool) -> Result<Audio, String> {
     let (rate, channels, bits, codec) = stream_layout(ffprobe_info(ffmpeg, path))?;
     let lossless =
         ["flac", "alac", "wavpack", "ape", "tta", "mlp", "truehd"].iter().any(|c| codec.starts_with(c)) || codec.starts_with("pcm") || codec.starts_with("dsd");
     let mut cmd = Command::new(ffmpeg);
-    cmd.args(["-v", "error", "-nostdin", "-i"])
+    cmd.args(["-v", "error", "-nostdin"]);
+    if let Some(r) = range {
+        let seconds = |frame: u32| format!("{:.6}", frame as f64 / crate::cue::FRAMES_PER_SECOND as f64);
+        cmd.args(["-ss", &seconds(r.from)]);
+        if let Some(to) = r.to {
+            cmd.args(["-to", &seconds(to)]);
+        }
+    }
+    cmd.arg("-i")
         .arg(path)
         .args(["-vn", "-f", "f32le", "-acodec", "pcm_f32le", "-ar"])
         .arg(rate.to_string())

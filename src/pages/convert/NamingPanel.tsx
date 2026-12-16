@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { previewName, useNaming } from "../../ipc/naming";
+import { toItem } from "../../store/cueTracks";
 import { type FileRow, useFiles } from "../../store/files";
 import { useSettings } from "../../store/settings";
 import { ChipEditor } from "../../ui/ChipEditor";
 import { Hint } from "../../ui/controls";
+import { useCueMode } from "./useCueMode";
 
 /** The selected file, or the first one: the file previews are shown for. */
 export function usePreviewFile(): FileRow | undefined {
@@ -42,13 +44,14 @@ function PathPreview() {
   const settings = useSettings((s) => s.settings);
   const file = usePreviewFile();
   const position = usePreviewPosition(file);
+  const { mode } = useCueMode();
   const [target, setTarget] = useState<string | null>(null);
   useEffect(() => {
     if (!settings || !file) return;
     let live = true;
     // wait until slider and chip changes come to rest
     const timer = setTimeout(() => {
-      previewName(settings, file.path, file.root, position)
+      previewName(settings, toItem(file, mode), position)
         .then((p) => live && setTarget(p))
         .catch(() => live && setTarget(null));
     }, 150);
@@ -56,7 +59,7 @@ function PathPreview() {
       live = false;
       clearTimeout(timer);
     };
-  }, [settings, file, position]);
+  }, [settings, file, position, mode]);
 
   if (!file) return <Hint>{t("The preview appears once files are in the list.")}</Hint>;
   if (!target) return null;

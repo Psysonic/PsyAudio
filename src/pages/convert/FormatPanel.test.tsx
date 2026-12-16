@@ -1,13 +1,15 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Settings } from "../../ipc/bindings/Settings";
 
 vi.mock("../../ipc/commands", () => ({ saveSettings: vi.fn(() => Promise.resolve()) }));
 
 import { type EncodeOptions, useEncode } from "../../store/encode";
+import { type FileRow, useFiles } from "../../store/files";
 import { useSettings } from "../../store/settings";
 import { CodecChips } from "./CodecChips";
 import { CodecSettings } from "./CodecSettings";
+import { FormatPanel } from "./FormatPanel";
 import { ProfileRow } from "./ProfileRow";
 
 const options: EncodeOptions = {
@@ -87,6 +89,34 @@ describe("format area", () => {
     });
     expect(useSettings.getState().settings?.codec).toBe("Flac");
     expect(useSettings.getState().settings?.enc.flac_level).toBe(8);
+  });
+
+  it("tracks_from_a_cue_file_stay_or_are_converted", () => {
+    const row: FileRow = {
+      id: 1,
+      path: "/m/01 - Titel.mp3",
+      root: null,
+      size: 1,
+      tags: {},
+      info: undefined,
+      cover: false,
+      cue: { sheet: "/m/a.cue", audio: "/m/a.mp3", track: 0, keep: "Mp3", lossy: true },
+    };
+    useSettings.getState().update((s) => {
+      s.codec = "Opus";
+    });
+    useFiles.setState({ files: [row], cueMode: null });
+    render(<FormatPanel field="codec" />);
+    expect(screen.getByRole("radio", { name: "Without re-encoding" })).toBeChecked();
+    expect(screen.getByText(/Stays MP3/)).toBeInTheDocument();
+    // nothing is converted, so there is no format to choose
+    expect(screen.queryByRole("button", { name: "Opus" })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Convert" }));
+    expect(screen.getByRole("button", { name: "Opus" })).toBeInTheDocument();
+    expect(screen.getByText(/costs some quality/)).toBeInTheDocument();
+
+    act(() => useFiles.getState().clear());
+    expect(screen.queryByText("Tracks from CUE")).toBeNull();
   });
 
   it("opus_shows_bitrate_and_mode", () => {
