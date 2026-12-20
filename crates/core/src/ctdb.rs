@@ -91,13 +91,25 @@ pub fn unavailable_text(why: &str) -> String {
 }
 
 /// Ask the database about a disc; an empty list means it does not know the disc. The error is
-/// the reason alone, without "CTDB" (see `unavailable_text`). The server has no HTTPS.
+/// the reason alone, without "CTDB" (see `unavailable_text`). The server has no HTTPS. It answers
+/// 404 with the bare text "Not Found" for an unknown disc; any other 404 means the page is gone.
 pub fn lookup(toc: &Toc) -> Result<Vec<Entry>, String> {
-    let url = format!("http://db.cuetools.net/lookup2.php?version=3&ctdb=1&fuzzy=1&toc={}", toc_string(toc));
-    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(10))).build().into();
+    lookup_at("http://db.cuetools.net", toc)
+}
+
+fn lookup_at(server: &str, toc: &Toc) -> Result<Vec<Entry>, String> {
+    let url = format!("{server}/lookup2.php?version=3&ctdb=1&fuzzy=1&toc={}", toc_string(toc));
+    let agent: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(10))).http_status_as_error(false).build().into();
     let mut resp = agent.get(&url).header("User-Agent", crate::USER_AGENT).call().map_err(|e| why_unreachable(&e))?;
-    let text = resp.body_mut().read_to_string().map_err(|e| why_unreachable(&e))?;
-    Ok(parse(&text))
+    let status = resp.status();
+    let text = resp.body_mut().read_to_string().map_err(|e| why_unreachable(&e));
+    if status.as_u16() == 404 && text.as_deref().is_ok_and(|t| t.trim() == "Not Found") {
+        return Ok(Vec::new());
+    }
+    if !status.is_success() {
+        return Err(why_unreachable(&ureq::Error::StatusCode(status.as_u16())));
+    }
+    Ok(parse(&text?))
 }
 
 /// The disc's audio in samples, from the first audio track to the end of the audio session.
@@ -366,6 +378,45 @@ mod tests {
         assert_eq!(why_unreachable(&ureq::Error::Timeout(ureq::Timeout::Global)), "not reachable (timed out)");
         assert_eq!(why_unreachable(&ureq::Error::StatusCode(503)), "not reachable (server reports 503)");
         assert_eq!(why_unreachable(&ureq::Error::TooManyRedirects), "not reachable");
+    }
+
+    /// Looks a disc up at a server on this computer that gives one fixed answer.
+    fn lookup_answered_with(status: &str, body: &str) -> Result<Vec<Entry>, String> {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let server = format!("http://{}", listener.local_addr().unwrap());
+        let answer = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+        let serving = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let (mut request, mut buf) = (Vec::new(), [0u8; 1024]);
+            while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+                let n = stream.read(&mut buf).unwrap();
+                assert!(n > 0, "the request ended early");
+                request.extend_from_slice(&buf[..n]);
+            }
+            stream.write_all(answer.as_bytes()).unwrap();
+        });
+        let found = lookup_at(&server, &toc(&[0, 11111], None, 33333));
+        serving.join().unwrap();
+        found
+    }
+
+    #[test]
+    fn a_disc_the_database_does_not_know_is_no_failure() {
+        assert_eq!(lookup_answered_with("404 Not Found", "Not Found"), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn a_known_disc_comes_with_its_entries() {
+        let xml = r#"<ctdb><entry confidence="7" trackcrcs="0000000a 0000000b"/></ctdb>"#;
+        assert_eq!(lookup_answered_with("200 OK", xml), Ok(vec![Entry { confidence: 7, track_crcs: vec![10, 11] }]));
+    }
+
+    #[test]
+    fn other_errors_of_the_server_stay_failures() {
+        assert_eq!(lookup_answered_with("503 Service Unavailable", "busy"), Err("not reachable (server reports 503)".into()));
+        // the lookup page itself is gone: the web server's own 404
+        assert_eq!(lookup_answered_with("404 Not Found", "<html><h1>Not Found</h1></html>"), Err("not reachable (server reports 404)".into()));
     }
 
     #[test]
